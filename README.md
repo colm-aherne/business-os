@@ -51,7 +51,9 @@ Until step 5 is done, every page redirects to `/setup`, which walks through thes
 
 ## Hosting on Vercel
 
-The hosted copy is at **https://business-os-weld.vercel.app** (Vercel project `business-os`; deploy with `npx vercel deploy --prod`). `.vercelignore` keeps `.env*` out of every upload.
+The hosted copy is at **https://business-os-weld.vercel.app** (Vercel project `business-os`). `.vercelignore` keeps `.env*` out of every upload.
+
+**Deploying:** the code is in the private GitHub repo **colm-aherne/business-os**, linked to the Vercel project (since 22 Nov 2026). Every push to `main` deploys to the live site by itself; a push to any other branch gets its own preview address. `npx vercel deploy --prod` from this folder still works for a deploy without a push. Keys stay in Vercel's environment variables and in `.env.local` locally; neither is in the repo.
 
 - **Sign-in:** there's no owner mode on Vercel (`OWNER_MODE` isn't set there), so the site needs an email and password. Choose them in **Settings → Sign in on other devices** while signed in on your computer. You sign in once per device and stay signed in (Supabase refresh tokens and a 400-day cookie). Sign-ups are off.
 - **AI:** Claude Code can't run on Vercel, so chat uses the free key (`AI_CHAT_PROVIDER=openai-compatible`, `AI_SMALL_API_KEY`, Groq by default).
