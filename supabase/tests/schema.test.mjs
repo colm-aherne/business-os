@@ -1,0 +1,406 @@
+// Applies the Business OS migration to PGlite (Postgres 17 in WASM) with
+// minimal Supabase stubs, then exercises RLS and constraints.
+import { PGlite } from "@electric-sql/pglite";
+import fs from "node:fs";
+
+// Apply every migration in order, as Supabase would.
+const migrationsDir = new URL("../migrations/", import.meta.url);
+let sql = fs
+  .readdirSync(migrationsDir)
+  .filter((f) => f.endsWith(".sql"))
+  .sort()
+  .map((f) => fs.readFileSync(new URL(f, migrationsDir), "utf8"))
+  .join("\n\n");
+
+// pgvector is not bundled with PGlite: substitute a plain array type and skip the ANN index.
+sql = sql
+  .replace(/create extension if not exists vector with schema extensions;/, "")
+  .replace(/extensions\.vector\(1536\)/g, "double precision[]")
+  .replace(/create index document_chunks_embedding_idx[\s\S]*?;\n/, "");
+
+const db = new PGlite();
+
+await db.exec(`
+  create role anon nologin;
+  create role authenticated nologin;
+  create role service_role nologin bypassrls;
+  create schema extensions;
+  create schema auth;
+  create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb default '{}');
+  create function auth.uid() returns uuid language sql stable as
+    $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+  grant usage on schema auth to anon, authenticated;
+  grant execute on function auth.uid() to anon, authenticated;
+  create schema storage;
+  create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+  create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text);
+  create function storage.foldername(name text) returns text[] language sql immutable as
+    $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
+  alter table storage.objects enable row level security;
+  grant usage on schema storage to authenticated;
+  grant select, insert, update, delete on storage.objects to authenticated;
+  grant usage on schema public to anon, authenticated;
+`);
+
+try {
+  await db.exec(sql);
+} catch (e) {
+  console.log("✘ migration failed:", e.message, e.where ?? "", e.position ? `@${e.position}` : "");
+  process.exit(1);
+}
+console.log("✔ migration applied");
+
+const A = "11111111-1111-1111-1111-111111111111";
+const B = "22222222-2222-2222-2222-222222222222";
+await db.exec(`
+  insert into auth.users (id, email) values ('${A}', 'a@example.test'), ('${B}', 'b@example.test');
+`);
+
+let failures = 0;
+const check = (label, ok, detail = "") => {
+  console.log(`${ok ? "✔" : "✘"} ${label}${detail ? " — " + detail : ""}`);
+  if (!ok) failures++;
+};
+
+async function as(user, fn) {
+  await db.exec(`set role authenticated; select set_config('request.jwt.claim.sub', '${user ?? ""}', false);`);
+  try {
+    return await fn();
+  } finally {
+    await db.exec(`reset role;`);
+  }
+}
+async function expectError(label, fn) {
+  try {
+    await fn();
+    check(label, false, "expected an error");
+  } catch (e) {
+    check(label, true, e.message.split("\n")[0]);
+  }
+}
+
+const profiles = await db.query(`select count(*)::int n from public.profiles`);
+check("signup trigger creates profiles", profiles.rows[0].n === 2);
+
+const bizA = await as(A, () =>
+  db.query(`insert into public.businesses (owner_id, name) values ($1, 'Acme') returning id`, [A]),
+);
+const bidA = bizA.rows[0].id;
+const bizB = await as(B, () =>
+  db.query(`insert into public.businesses (owner_id, name) values ($1, 'Beta') returning id`, [B]),
+);
+const bidB = bizB.rows[0].id;
+
+await expectError("cannot create a business owned by someone else", () =>
+  as(A, () => db.query(`insert into public.businesses (owner_id, name) values ($1, 'Spoof')`, [B])),
+);
+
+const stages = await as(A, () => db.query(`select name from public.pipeline_stages order by position`));
+check("default pipeline seeded (9 stages, owner-visible only)", stages.rows.length === 9, stages.rows.map((r) => r.name).join(" → "));
+
+const contact = await as(A, () =>
+  db.query(
+    `insert into public.contacts (business_id, first_name, email, stage_id)
+     values ($1, 'Ada', 'ada@example.test', (select id from public.pipeline_stages where business_id = $1 and name = 'New'))
+     returning id`,
+    [bidA],
+  ),
+);
+const cidA = contact.rows[0].id;
+
+const seenByB = await as(B, () => db.query(`select * from public.contacts`));
+check("RLS: B cannot see A's contacts", seenByB.rows.length === 0);
+
+const anonSees = await as(null, () => db.query(`select * from public.contacts`)).catch((e) => ({ rows: [], err: e.message }));
+check("RLS: no-session user sees no contacts", anonSees.rows.length === 0);
+
+await expectError("RLS: B cannot insert into A's business", () =>
+  as(B, () => db.query(`insert into public.contacts (business_id, first_name) values ($1, 'Mallory')`, [bidA])),
+);
+
+const upd = await as(B, () => db.query(`update public.contacts set notes = 'pwned' where id = $1`, [cidA]));
+check("RLS: B cannot update A's contact", upd.affectedRows === 0);
+
+await expectError("composite FK: B's task cannot link to A's contact", () =>
+  as(B, () => db.query(`insert into public.tasks (business_id, title, contact_id) values ($1, 'x', $2)`, [bidB, cidA])),
+);
+
+await as(A, () =>
+  db.query(`insert into public.interactions (business_id, contact_id, type, description, occurred_at) values ($1, $2, 'call', 'Intro call', now() - interval '1 day')`, [bidA, cidA]),
+);
+const touched = await as(A, () => db.query(`select last_interaction_at from public.contacts where id = $1`, [cidA]));
+check("interaction updates contact.last_interaction_at", touched.rows[0].last_interaction_at !== null);
+
+const proj = await as(A, () =>
+  db.query(`insert into public.projects (business_id, contact_id, name, status) values ($1, $2, 'Website', 'active') returning id`, [bidA, cidA]),
+);
+const pid = proj.rows[0].id;
+await as(A, () =>
+  db.query(
+    `insert into public.tasks (business_id, project_id, title, due_date, status) values
+       ($1, $2, 'Overdue one', current_date - 3, 'todo'),
+       ($1, $2, 'Done one',    current_date - 3, 'completed'),
+       ($1, $2, 'Future one',  current_date + 3, 'in_progress')`,
+    [bidA, pid],
+  ),
+);
+const ov = await as(A, () => db.query(`select title, is_overdue, completed_at is not null as has_completed_at from public.task_overview order by title`));
+check(
+  "task_overview.is_overdue only flags open past-due tasks",
+  ov.rows.map((r) => `${r.title}:${r.is_overdue}`).join(",") === "Done one:false,Future one:false,Overdue one:true",
+);
+check("completed task gets completed_at automatically", ov.rows.find((r) => r.title === "Done one").has_completed_at === true);
+
+await as(A, () => db.query(`update public.tasks set status = 'todo' where title = 'Done one'`));
+const reopened = await as(A, () => db.query(`select completed_at from public.tasks where title = 'Done one'`));
+check("reopening a task clears completed_at", reopened.rows[0].completed_at === null);
+
+const po = await as(A, () => db.query(`select progress, task_count from public.project_overview where id = $1`, [pid]));
+check("project_overview progress computed", po.rows[0].task_count === 3 && po.rows[0].progress === 0, JSON.stringify(po.rows[0]));
+
+// Contact deletion keeps project/task rows but nulls only the contact link.
+await as(A, () => db.query(`delete from public.contacts where id = $1`, [cidA]));
+const afterDel = await as(A, () => db.query(`select contact_id, business_id from public.projects where id = $1`, [pid]));
+check("deleting a contact nulls project.contact_id but keeps business_id", afterDel.rows[0].contact_id === null && afterDel.rows[0].business_id === bidA);
+
+// Documents + chunks cascade.
+const doc = await as(A, () =>
+  db.query(`insert into public.documents (business_id, title, source, body) values ($1, 'SOP', 'note', 'Do the thing') returning id`, [bidA]),
+);
+await as(A, () => db.query(`insert into public.document_chunks (business_id, document_id, chunk_index, content) values ($1, $2, 0, 'Do the thing')`, [bidA, doc.rows[0].id]));
+await as(A, () => db.query(`delete from public.documents where id = $1`, [doc.rows[0].id]));
+const chunksLeft = await db.query(`select count(*)::int n from public.document_chunks`);
+check("deleting a document deletes its chunks", chunksLeft.rows[0].n === 0);
+
+// AI actions: approval required before success; no delete.
+const act = await as(A, () =>
+  db.query(`insert into public.ai_actions (business_id, tool_name, permission_level, description, status) values ($1, 'create_task', 'execute', 'Create task', 'pending_approval') returning id`, [bidA]),
+);
+await expectError("ai_actions: cannot succeed without approval", () =>
+  as(A, () => db.query(`update public.ai_actions set status = 'succeeded', executed_at = now() where id = $1`, [act.rows[0].id])),
+);
+await expectError("ai_actions: owner cannot delete audit rows", () =>
+  as(A, () => db.query(`delete from public.ai_actions where id = $1`, [act.rows[0].id])),
+);
+
+// Activity logs append-only.
+await as(A, () => db.query(`insert into public.activity_logs (business_id, actor_type, action) values ($1, 'user', 'test')`, [bidA]));
+await expectError("activity_logs: owner cannot update", () =>
+  as(A, () => db.query(`update public.activity_logs set action = 'x'`)),
+);
+
+// Integration secrets unreachable from client roles.
+await expectError("integration_secrets: authenticated role has no access", () =>
+  as(A, () => db.query(`select * from public.integration_secrets`)),
+);
+
+// Storage policies.
+await as(A, () => db.query(`insert into storage.objects (bucket_id, name) values ('documents', $1)`, [`${bidA}/doc1/file.pdf`]));
+await expectError("storage: B cannot upload into A's folder", () =>
+  as(B, () => db.query(`insert into storage.objects (bucket_id, name) values ('documents', $1)`, [`${bidA}/doc2/evil.pdf`])),
+);
+const bObjects = await as(B, () => db.query(`select * from storage.objects`));
+check("storage: B cannot list A's files", bObjects.rows.length === 0);
+
+// ---------------------------------------------------------------------------
+// Phase 2
+// ---------------------------------------------------------------------------
+await expectError("pipeline: duplicate stage position rejected at commit", () =>
+  as(A, () => db.query(`insert into public.pipeline_stages (business_id, name, position) values ($1, 'Dup', 10)`, [bidA])),
+);
+
+// Swapping two stage positions in one transaction works (deferrable constraint).
+await as(A, async () => {
+  await db.exec(`begin`);
+  await db.query(`update public.pipeline_stages set position = 20 where business_id = $1 and name = 'New'`, [bidA]);
+  await db.query(`update public.pipeline_stages set position = 10 where business_id = $1 and name = 'Researching'`, [bidA]);
+  await db.exec(`commit`);
+});
+const order = await as(A, () =>
+  db.query(`select name from public.pipeline_stages where business_id = $1 order by position limit 2`, [bidA]),
+);
+check("pipeline: stages can swap positions atomically", order.rows.map((r) => r.name).join(",") === "Researching,New");
+
+const kb = await as(A, () =>
+  db.query(
+    `insert into public.documents (business_id, title, source, body)
+     values ($1, 'Refund policy', 'note', 'Customers may request a refund within 30 days of purchase.')
+     returning id`,
+    [bidA],
+  ),
+);
+await as(A, () =>
+  db.query(
+    `insert into public.document_chunks (business_id, document_id, chunk_index, content)
+     values ($1, $2, 0, 'Refunds are processed within five business days by the finance team.')`,
+    [bidA, kb.rows[0].id],
+  ),
+);
+const hits = await as(A, () => db.query(`select title, snippet from public.search_documents($1, 'refunds processed', 10)`, [bidA]));
+check(
+  "search_documents finds a document via its chunks",
+  hits.rows.length === 1 && hits.rows[0].title === "Refund policy",
+  hits.rows[0]?.snippet,
+);
+const hitsB = await as(B, () => db.query(`select * from public.search_documents($1, 'refund', 10)`, [bidA]));
+check("search_documents: another owner gets nothing for A's business", hitsB.rows.length === 0);
+const noHit = await as(A, () => db.query(`select * from public.search_documents($1, 'zebra', 10)`, [bidA]));
+check("search_documents: no false positives", noHit.rows.length === 0);
+
+// delete_project: with tasks, and RLS stops another owner.
+const p2 = await as(A, () => db.query(`insert into public.projects (business_id, name) values ($1, 'Temp') returning id`, [bidA]));
+await as(A, () => db.query(`insert into public.tasks (business_id, project_id, title) values ($1, $2, 't1'), ($1, $2, 't2')`, [bidA, p2.rows[0].id]));
+const byB = await as(B, () => db.query(`select public.delete_project($1, true) as ok`, [p2.rows[0].id]));
+const stillThere = await as(A, () => db.query(`select count(*)::int n from public.tasks where project_id = $1`, [p2.rows[0].id]));
+check("delete_project: another owner deletes nothing", byB.rows[0].ok === false && stillThere.rows[0].n === 2);
+const byA = await as(A, () => db.query(`select public.delete_project($1, true) as ok`, [p2.rows[0].id]));
+const gone = await as(A, () => db.query(`select count(*)::int n from public.tasks where title in ('t1','t2')`));
+check("delete_project: owner deletes project and its tasks", byA.rows[0].ok === true && gone.rows[0].n === 0);
+
+// ---------------------------------------------------------------------------
+// Phase 4: the AI action lifecycle is enforced by the database
+// ---------------------------------------------------------------------------
+const newAction = (status = "pending_approval", level = "execute", required = true) =>
+  as(A, () =>
+    db.query(
+      `insert into public.ai_actions (business_id, tool_name, permission_level, description, input_data, status, approval_required, executed_at)
+       values ($1, 'create_task', $3::public.ai_permission_level, 'Create a task', '{"args":{"title":"x"}}', $2::public.ai_action_status, $4::boolean,
+               case when $2::text = 'succeeded' then now() end) returning id`,
+      [bidA, status, level, required],
+    ),
+  );
+const guarded = async (label, fn, re) => {
+  try {
+    await fn();
+    check(label, false, "expected an error");
+  } catch (e) {
+    check(label, re.test(e.message), e.message.split(String.fromCharCode(10))[0]);
+  }
+};
+await guarded("lifecycle: an execute action can't be inserted already approved or done", () => newAction("succeeded"), /must start as a proposal/);
+await guarded("lifecycle: an execute action can't skip approval", () => newAction("pending_approval", "execute", false), /always need approval/);
+const prep = await newAction("succeeded", "prepare", false);
+check("lifecycle: a prepare-level draft may be stored as done", !!prep.rows[0]?.id);
+
+const a1 = (await newAction()).rows[0].id;
+await expectError("lifecycle: pending can't jump to executing", () =>
+  as(A, () => db.query(`update public.ai_actions set status = 'executing', approved_at = now() where id = $1`, [a1])),
+);
+await expectError("lifecycle: inputs can't change after proposal", () =>
+  as(A, () => db.query(`update public.ai_actions set input_data = '{"args":{"title":"evil"}}' where id = $1`, [a1])),
+);
+await as(A, () => db.query(`update public.ai_actions set status = 'approved', approved_at = now() where id = $1`, [a1]));
+const claim1 = await as(A, () => db.query(`update public.ai_actions set status = 'executing' where id = $1 and status = 'approved' returning id`, [a1]));
+const claim2 = await as(A, () => db.query(`update public.ai_actions set status = 'executing' where id = $1 and status = 'approved' returning id`, [a1]));
+check("lifecycle: only one runner can claim an approved action", claim1.rows.length === 1 && claim2.rows.length === 0);
+await as(A, () => db.query(`update public.ai_actions set status = 'succeeded', executed_at = now(), result = '{"ok":true}' where id = $1`, [a1]));
+await expectError("lifecycle: a finished action never changes status", () =>
+  as(A, () => db.query(`update public.ai_actions set status = 'failed' where id = $1`, [a1])),
+);
+await expectError("lifecycle: nor its result", () =>
+  as(A, () => db.query(`update public.ai_actions set result = '{"forged":true}' where id = $1`, [a1])),
+);
+const a2 = (await newAction()).rows[0].id;
+await as(A, () => db.query(`update public.ai_actions set status = 'rejected', rejected_at = now() where id = $1`, [a2]));
+await expectError("lifecycle: a rejected action can't be approved later", () =>
+  as(A, () => db.query(`update public.ai_actions set status = 'approved', approved_at = now() where id = $1`, [a2])),
+);
+const seenByB2 = await as(B, () => db.query(`select id from public.ai_actions`));
+check("lifecycle: another owner sees none of A's actions", seenByB2.rows.length === 0);
+
+// The service role (the server's admin client) can use the provider-key table; signed-in users can't.
+{
+  const priv = await db.query(
+    `select has_table_privilege('service_role', 'public.integration_secrets', 'SELECT,INSERT,UPDATE,DELETE') as svc,
+            has_table_privilege('authenticated', 'public.integration_secrets', 'SELECT') as auth,
+            has_table_privilege('anon', 'public.contacts', 'SELECT') as anon`,
+  );
+  const p = priv.rows[0];
+  check("grants: service role can manage provider keys, users and visitors can't", p.svc === true && p.auth === false && p.anon === false, JSON.stringify(p));
+}
+
+// ---------------------------------------------------------------------------
+// Phase 5: analytics_summary computes the PRD 11 metrics from real rows
+// ---------------------------------------------------------------------------
+const C = "33333333-3333-3333-3333-333333333333";
+await db.exec(`insert into auth.users (id, email) values ('${C}', 'c@example.test');`);
+const bidC = (await as(C, () => db.query(`insert into public.businesses (owner_id, name) values ($1, 'Gamma') returning id`, [C]))).rows[0].id;
+await as(C, async () => {
+  await db.query(
+    `insert into public.contacts (business_id, first_name, contact_type, archived_at) values
+       ($1, 'L1', 'lead', null), ($1, 'L2', 'lead', null), ($1, 'C1', 'customer', null), ($1, 'Old', 'lead', now())`,
+    [bidC],
+  );
+  await db.query(`insert into public.projects (business_id, name, status) values ($1, 'Live', 'active'), ($1, 'Idea', 'planning')`, [bidC]);
+  const today = `public.business_today($1)`;
+  await db.query(
+    `insert into public.tasks (business_id, title, status, due_date) values
+       ($1, 'on time', 'completed', ${today}),
+       ($1, 'late', 'completed', ${today} - 3),
+       ($1, 'overdue', 'todo', ${today} - 1),
+       ($1, 'upcoming', 'todo', ${today} + 1),
+       ($1, 'someday', 'todo', null)`,
+    [bidC],
+  );
+  await db.query(
+    `insert into public.tasks (business_id, title, status, created_at, completed_at) values ($1, 'long ago', 'completed', now() - interval '40 days', now() - interval '40 days')`,
+    [bidC],
+  );
+  const conv = (await db.query(`insert into public.conversations (business_id, title) values ($1, 'Chat') returning id`, [bidC])).rows[0].id;
+  await db.query(
+    `insert into public.messages (business_id, conversation_id, role, content, metadata) values
+       ($1, $2, 'user', 'secret question', '{}'),
+       ($1, $2, 'assistant', 'a', '{"provider":"claude-code","durationMs":2000,"usage":{"input":100,"output":20},"tools":[{"name":"search_contacts","ok":true,"ms":100,"input":{"q":"private"}},{"name":"create_task","ok":false,"ms":50}]}'),
+       ($1, $2, 'assistant', 'b', '{"provider":"claude-code","durationMs":4000,"usage":{"input":50,"output":10},"tools":[{"name":"search_contacts","ok":true,"ms":300}]}'),
+       ($1, $2, 'assistant', '', '{"provider":"claude-code","durationMs":999,"error":"No AI"}')`,
+    [bidC, conv],
+  );
+  await db.query(
+    `insert into public.ai_actions (business_id, tool_name, permission_level, description, status, approval_required, executed_at) values
+       ($1, 'create_task', 'execute', 'a', 'pending_approval', true, null),
+       ($1, 'create_task', 'execute', 'b', 'pending_approval', true, null),
+       ($1, 'prepare_email', 'prepare', 'c', 'succeeded', false, now())`,
+    [bidC],
+  );
+  await db.query(`update public.ai_actions set status = 'rejected', rejected_at = now() where business_id = $1 and description = 'b'`, [bidC]);
+  await db.query(`insert into public.activity_logs (business_id, actor_type, action) values ($1, 'integration', 'gmail.error'), ($1, 'user', 'task.created')`, [bidC]);
+  await db.query(`insert into public.integrations (business_id, provider, connection_status, last_error) values ($1, 'gmail', 'error', 'Rate limited')`, [bidC]);
+});
+const an = (await as(C, () => db.query(`select public.analytics_summary($1, 30) as s`, [bidC]))).rows[0].s;
+const biz = an.business;
+check(
+  "analytics: business counts skip archived records",
+  biz.contacts === 3 && biz.leads === 2 && biz.customers === 1 && biz.active_projects === 1,
+  JSON.stringify(biz),
+);
+check("analytics: outstanding and overdue tasks", biz.outstanding_tasks === 3 && biz.overdue_tasks === 1 && biz.open_with_due === 2);
+check(
+  "analytics: tasks in the period (older ones excluded), with on-time completions",
+  an.tasks.created === 5 && an.tasks.completed === 2 && an.tasks.completed_with_due === 2 && an.tasks.completed_on_time === 1,
+  JSON.stringify({ ...an.tasks, daily: undefined }),
+);
+check(
+  "analytics: one row per day, ending today",
+  an.tasks.daily.length === 30 && an.tasks.daily.at(-1).created === 5 && an.tasks.daily.at(-1).day === an.end,
+);
+const ai = an.ai;
+check("analytics: replies and failed replies", ai.conversations === 1 && ai.replies === 3 && ai.failed_replies === 1, JSON.stringify({ ...ai, daily: undefined, tools: undefined }));
+check("analytics: tool calls and success", ai.tool_calls === 3 && ai.tool_ok === 2 && ai.tool_failed === 1);
+check("analytics: response time excludes failed replies", ai.latency_p50_ms === 3000 && ai.latency_p90_ms === 3800 && ai.timed_replies === 2);
+const sc = ai.tools.find((t) => t.name === "search_contacts");
+check("analytics: per-tool breakdown", ai.tools[0].name === "search_contacts" && sc.calls === 2 && sc.p50_ms === 200 && ai.tools.find((t) => t.name === "create_task").failed === 1);
+check("analytics: token totals per provider", ai.usage.length === 1 && ai.usage[0].input_tokens === 150 && ai.usage[0].output_tokens === 30 && ai.usage[0].replies === 3);
+check("analytics: no message text or tool input in the result", !/secret question|private/.test(JSON.stringify(an)));
+check("analytics: approvals by status, drafts apart", an.approvals.by_status.pending_approval === 1 && an.approvals.by_status.rejected === 1 && an.approvals.drafts === 1);
+check(
+  "analytics: integration errors and connection states",
+  an.integrations.errors["gmail.error"] === 1 && an.integrations.connections[0].status === "error" && !an.integrations.errors["task.created"],
+);
+const anB = (await as(B, () => db.query(`select public.analytics_summary($1, 30) as s`, [bidC]))).rows[0].s;
+check("analytics: another owner gets nothing", anB === null);
+await expectError("analytics: the period must be 1–366 days", () => as(C, () => db.query(`select public.analytics_summary($1, 0)`, [bidC])));
+const an7 = (await as(C, () => db.query(`select public.analytics_summary($1, 7) as s`, [bidC]))).rows[0].s;
+check("analytics: a 7-day period has 7 days", an7.tasks.daily.length === 7 && an7.days === 7);
+
+console.log(failures === 0 ? "\nALL CHECKS PASSED" : `\n${failures} CHECK(S) FAILED`);
+process.exit(failures === 0 ? 0 : 1);

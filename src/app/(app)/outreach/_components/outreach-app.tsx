@@ -1,0 +1,204 @@
+"use client";
+
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { CircleAlert, ExternalLink, Link2, RefreshCw } from "lucide-react";
+import { toast } from "sonner";
+import { NativeSelect } from "@/components/native-select";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { nextStep, short } from "@/lib/ringly/view";
+import { AccountsTab } from "./accounts-tab";
+import { AutomationsTab } from "./automations-tab";
+import { ChatDrawer } from "./chat-drawer";
+import { LeadsTab, QueueTab } from "./leads-queue-tabs";
+import { RepliesTab } from "./replies-tab";
+import { ScriptsTab, StatsTab } from "./scripts-stats-tabs";
+import { SettingsTab } from "./settings-tab";
+import { OutreachProvider, useOutreach } from "./store";
+import { TodayTab } from "./today-tab";
+import { SyncDot } from "./ui";
+
+const TABS = [
+  ["today", "Today"],
+  ["replies", "Replies"],
+  ["leads", "Leads"],
+  ["queue", "Send queue"],
+  ["scripts", "Scripts"],
+  ["stats", "Stats"],
+  ["settings", "Settings"],
+  ["automations", "Automations"],
+  ["accounts", "Accounts"],
+] as const;
+type TabId = (typeof TABS)[number][0];
+
+export function OutreachApp({ apiBase = "/api/outreach" }: { apiBase?: string }) {
+  return (
+    <OutreachProvider apiBase={apiBase}>
+      <OutreachShell />
+      <ChatDrawer />
+    </OutreachProvider>
+  );
+}
+
+function OutreachShell() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const s = useOutreach();
+  const tab = (TABS.find(([id]) => id === params.get("tab"))?.[0] ?? "today") as TabId;
+  const [group, setGroup] = useState("all");
+
+  // A message from the Google connect flow (?msg=) shows once.
+  const msg = params.get("msg");
+  useEffect(() => {
+    if (!msg) return;
+    if (/connected\.$/.test(msg)) toast.success(msg);
+    else toast.error(msg);
+    const next = new URLSearchParams(params.toString());
+    next.delete("msg");
+    router.replace(`${pathname}?${next.toString()}`, { scroll: false });
+    void s.loadStatus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [msg]);
+
+  const go = (t: string, g?: string) => {
+    if (g) setGroup(g);
+    const next = new URLSearchParams(params.toString());
+    if (t === "today") next.delete("tab");
+    else next.set("tab", t);
+    router.replace(next.toString() ? `${pathname}?${next.toString()}` : pathname, { scroll: false });
+  };
+
+  const counts = useMemo(() => {
+    if (!s.data) return {} as Record<string, number | string>;
+    const act = s.data.outreach.filter((o) => {
+      const n = nextStep(s.view, o);
+      return n && ["over", "today", "you"].includes(n.kind);
+    }).length;
+    return { replies: act, leads: s.data.leads.length, queue: s.queue ? s.queue.length : "" };
+  }, [s.data, s.view, s.queue]);
+
+  const connected = s.status?.accounts.filter((a) => a.connected) ?? [];
+  const noneConnected = s.status !== null && connected.length === 0;
+
+  return (
+    <div className="grid gap-6">
+      <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Ringly</p>
+          <h1 className="text-2xl font-semibold tracking-tight">Outreach</h1>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <NativeSelect aria-label="Which sending account to show" value={s.account} onChange={(e) => s.setAccount(e.target.value)} className="min-w-52">
+            <option value="all">All accounts{s.all ? ` (${s.all.outreach.length})` : ""}</option>
+            {(s.status?.accounts ?? []).map((a) => (
+              <option key={a.email} value={a.email} disabled={!a.connected}>
+                {short(a.email)}
+                {a.connected ? (s.all ? ` (${s.all.outreach.filter((o) => o.account === a.email).length})` : "") : " (not connected)"}
+              </option>
+            ))}
+          </NativeSelect>
+          <span className="inline-flex items-center gap-2 px-1 text-xs text-muted-foreground" role="status">
+            <SyncDot state={s.sync.state} />
+            {s.sync.text}
+          </span>
+          <Button variant="outline" size="sm" onClick={() => void s.load()} disabled={s.loading}>
+            <RefreshCw className={cn(s.loading && "animate-spin")} aria-hidden />
+            Refresh
+          </Button>
+          {s.data?.sheetUrl && s.data.sheetUrl !== "#" && (
+            <Button asChild variant="ghost" size="sm">
+              <a href={s.data.sheetUrl} target="_blank" rel="noopener noreferrer">
+                Data sheet
+                <ExternalLink aria-hidden />
+              </a>
+            </Button>
+          )}
+        </div>
+      </header>
+
+      <nav aria-label="Outreach sections" className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:px-0 [&::-webkit-scrollbar]:hidden">
+        <div role="tablist" className="flex min-w-max gap-1 border-b">
+          {TABS.map(([id, label]) => {
+            const n = counts[id as keyof typeof counts];
+            const active = tab === id;
+            return (
+              <button
+                key={id}
+                role="tab"
+                type="button"
+                aria-selected={active}
+                onClick={() => go(id)}
+                className={cn(
+                  "-mb-px inline-flex items-center gap-1.5 border-b-2 border-transparent px-3 py-2 text-sm whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground",
+                  active && "border-foreground font-medium text-foreground",
+                )}
+              >
+                {label}
+                {n !== undefined && n !== "" && n !== 0 && (
+                  <span
+                    className={cn(
+                      "rounded-full px-1.5 font-mono text-[0.7rem]",
+                      id === "replies" ? "bg-warning/20 text-warning" : "bg-muted text-muted-foreground",
+                    )}
+                  >
+                    {n}
+                  </span>
+                )}
+                {id === "accounts" && noneConnected && <span className="size-1.5 rounded-full bg-warning" aria-label="needs setup" />}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {s.banner && (
+        <p role="alert" className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning">
+          <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+          {s.banner}
+        </p>
+      )}
+
+      {tab === "accounts" ? (
+        <AccountsTab />
+      ) : noneConnected ? (
+        <div className="flex flex-col items-center rounded-xl border border-dashed px-6 py-14 text-center">
+          <Link2 className="mb-3 size-6 text-muted-foreground" aria-hidden />
+          <p className="font-medium">Connect a sending account to start</p>
+          <p className="mt-1 max-w-md text-sm text-muted-foreground">
+            Outreach reads each Ringly account&apos;s Gmail and sheets. Connect at least one in Accounts.
+          </p>
+          <Button className="mt-5" onClick={() => go("accounts")}>
+            Go to Accounts
+          </Button>
+        </div>
+      ) : tab === "automations" ? (
+        <AutomationsTab />
+      ) : !s.data ? (
+        <div className="grid gap-3" aria-busy="true">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {Array.from({ length: 4 }, (_, i) => (
+              <div key={i} className="h-28 animate-pulse rounded-xl bg-muted/60" />
+            ))}
+          </div>
+          <div className="h-72 animate-pulse rounded-xl bg-muted/60" />
+        </div>
+      ) : tab === "today" ? (
+        <TodayTab go={go} />
+      ) : tab === "replies" ? (
+        <RepliesTab group={group} setGroup={setGroup} />
+      ) : tab === "leads" ? (
+        <LeadsTab />
+      ) : tab === "queue" ? (
+        <QueueTab />
+      ) : tab === "scripts" ? (
+        <ScriptsTab />
+      ) : tab === "stats" ? (
+        <StatsTab />
+      ) : (
+        <SettingsTab />
+      )}
+    </div>
+  );
+}
