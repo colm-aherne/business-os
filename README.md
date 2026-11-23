@@ -11,6 +11,7 @@ A private, AI-first operating system for a single business owner: dashboard, CRM
 - **Projects and tasks:** project cards with progress, plus a project detail page with tasks and attachments. Tasks have list, Kanban (drag and drop) and month-calendar views, and filters for status, priority, project and due date. Overdue is worked out in your business time zone.
 - **Knowledge Base:** folders, categories and tags; notes; uploads of PDF, DOCX, TXT, Markdown and CSV up to 25 MB. Files go straight to private storage via a signed URL, then the server checks them, extracts the text and indexes it. Ranked full-text search shows highlighted snippets. Embeddings are created only when `OPENAI_API_KEY` is set.
 - **Settings:** edit the business profile and time zone, rename, reorder, add and delete pipeline stages, and set the Overview layout.
+- **Website leads:** everyone who sends the contact form on ringly.ie, read back from the enquiry emails Resend sent you (`src/lib/integrations/resend.ts`). Each shows name, business, email, phone, website, service and message, and whether they're already in the CRM; **Add to CRM** saves them as a high-priority lead (source "ringly.ie website", tag `website`, first pipeline stage, message in the notes). Needs `RESEND_API_KEY` with **Full access** (the website's own key is sending-only and can't list emails); Business OS only reads from Resend. `npm run test:resend` checks it against a fake Resend.
 - **Outreach (Ringly):** the Ringly cold-email dashboard, ported in. See [Outreach (Ringly)](#outreach-ringly). Its **Automations** tab switches Ringly's Apps Script automations on and off per account. See [Phase 5: Outreach automations](#phase-5-outreach-automations).
 - **AI Command Centre:** chat grounded in your records, a daily briefing, and changes the assistant proposes for your approval. See [Phase 3](#phase-3-ai-command-centre) and [Phase 4](#phase-4-ai-execution-with-approvals).
 - **Applications:** connect Gmail so the assistant can read your email and save approved drafts, and contact pages show recent emails. See [Phase 5](#phase-5-gmail-first-integration).
@@ -76,6 +77,7 @@ The hosted copy is at **https://business-os-weld.vercel.app** (Vercel project `b
 | `npm run lint` | ESLint |
 | `npm run test:ai` | Live test of the assistant through your local Claude Code against fake data, including that write requests only become proposals (opt-in: uses a little of your plan) |
 | `npm run test:ringly` | Runs Ringly's outreach server tests against a fake Google (which throws if anything tries to send email) and checks the copies still match the Ringly repo |
+| `npm run test:resend` | Website leads against a fake Resend: parsing the ringly.ie enquiry emails, paging, retries, and that it only reads |
 | `npm run test:gmail` | Gmail integration against a fake Gmail: parsing, drafts, retries, errors, approvals, and that nothing can send |
 | `npm run test:automations` | The outreach automations control: `apps-script/Automations.gs` against simulated Apps Script, and Business OS's side against a fake Google Sheets |
 | `npm run test:owner` | Owner mode: automatic sign-in only on this computer |

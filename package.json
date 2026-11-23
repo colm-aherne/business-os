@@ -12,6 +12,7 @@
     "test:ringly": "node test/ringly/core.test.mjs",
     "test:ai": "node test/ai/groq-budget.test.mjs && node test/ai/assistant.test.mjs",
     "test:gmail": "node test/integrations/gmail.test.mjs",
+    "test:resend": "node test/integrations/resend.test.mjs",
     "test:analytics": "node test/analytics.test.mjs",
     "test:automations": "node test/ringly/automations-gs.test.mjs && node test/ringly/automations.test.mjs",
     "test:owner": "node test/owner-mode.test.mjs",
