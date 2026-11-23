@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertTriangle, ArrowRight, CalendarClock, CircleAlert, Flag, FolderKanban, History, ShieldCheck, Sparkles } from "lucide-react";
+import { AlertTriangle, ArrowRight, CalendarClock, CircleAlert, Flag, FolderKanban, Globe, History, Inbox, Mail, ShieldCheck, Sparkles } from "lucide-react";
 import { DueDate, PriorityBadge } from "@/components/badges";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -18,6 +18,7 @@ import {
   getPendingApprovals,
   getRecentActivity,
 } from "@/lib/data/dashboard";
+import { getNeedsYou, type NeedsYouSource } from "@/lib/data/needs-you";
 import { getOverviewMetrics, type Metric } from "@/lib/data/overview";
 import { formatDate, formatDateTime, formatRelative, todayIn } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -140,6 +141,125 @@ export function MetricsSkeleton() {
       ))}
     </div>
   );
+}
+
+// Needs you today --------------------------------------------------------------
+
+const NEEDS_YOU_SHOWN = 10;
+const SOURCE_ICON: Record<NeedsYouSource, React.ComponentType<{ className?: string }>> = {
+  website: Globe,
+  reply: Mail,
+  follow_up: CalendarClock,
+};
+const SOURCE_TONE: Record<NeedsYouSource, string> = {
+  website: "border-ai/40 text-ai",
+  reply: "border-success/40 text-success",
+  follow_up: "border-warning/40 text-warning",
+};
+
+export async function NeedsYouWidget() {
+  const r = await load(getNeedsYou);
+  if ("error" in r) {
+    return (
+      <WidgetCard icon={Inbox} title="Needs you today">
+        <Unavailable message={r.error} />
+      </WidgetCard>
+    );
+  }
+  const { items, counts, problems, full } = r.data;
+  const shown = items.slice(0, NEEDS_YOU_SHOWN);
+  const links = [
+    full && counts.website > 0 && { href: "/website-leads", label: `${counts.website} website ${counts.website === 1 ? "enquiry" : "enquiries"}` },
+    full && counts.reply > 0 && { href: "/outreach", label: `${counts.reply} ${counts.reply === 1 ? "reply" : "replies"}` },
+    counts.follow_up > 0 && { href: "/crm?sort=follow_up", label: `${counts.follow_up} ${counts.follow_up === 1 ? "follow-up" : "follow-ups"}` },
+  ].filter((x): x is { href: string; label: string } => Boolean(x));
+
+  return (
+    <WidgetCard
+      icon={Inbox}
+      title="Needs you today"
+      description={
+        full
+          ? "Website enquiries, outreach replies where it's your move, and follow-ups due. Longest wait first."
+          : "Follow-ups due. Longest wait first."
+      }
+    >
+      {items.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Nobody is waiting on you. Nice.</p>
+      ) : (
+        <>
+          <ul className="grid gap-1">
+            {shown.map((i) => {
+              const Icon = SOURCE_ICON[i.source];
+              const body = (
+                <>
+                  <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      <span className="truncate font-medium">{i.title}</span>
+                      <span className={cn("rounded-full border px-1.5 py-px text-[11px] leading-4", SOURCE_TONE[i.source])}>{i.tag}</span>
+                    </span>
+                    {i.detail && <span className="block truncate text-xs text-muted-foreground">{i.detail}</span>}
+                  </span>
+                  <span className="shrink-0 text-xs text-muted-foreground tabular-nums" title={formatDateTime(i.since)}>
+                    {waited(i.since)}
+                  </span>
+                </>
+              );
+              const cls = "flex items-start gap-3 rounded-md px-2 py-2 text-sm outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring";
+              return (
+                <li key={i.key}>
+                  {i.external ? (
+                    <a href={i.href} target="_blank" rel="noopener noreferrer" className={cls}>
+                      {body}
+                    </a>
+                  ) : (
+                    <Link href={i.href as "/"} className={cls}>
+                      {body}
+                    </Link>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          {items.length > shown.length && (
+            <p className="mt-2 px-2 text-xs text-muted-foreground">and {items.length - shown.length} more.</p>
+          )}
+        </>
+      )}
+      {(links.length > 0 || problems.length > 0) && (
+        <div className="mt-3 grid gap-1.5 border-t pt-3 text-xs text-muted-foreground">
+          {links.length > 0 && (
+            <p className="flex flex-wrap gap-x-3 gap-y-1">
+              {links.map((l) => (
+                <Link key={l.href} href={l.href as "/"} className="inline-flex items-center gap-1 hover:text-foreground">
+                  {l.label}
+                  <ArrowRight className="size-3" aria-hidden />
+                </Link>
+              ))}
+            </p>
+          )}
+          {problems.map((p) => (
+            <p key={p} className="flex items-center gap-1.5">
+              <CircleAlert className="size-3.5 shrink-0 text-destructive" aria-hidden />
+              {p}
+            </p>
+          ))}
+        </div>
+      )}
+    </WidgetCard>
+  );
+}
+
+/** "today", "1 day", "5 days": how long they've been waiting. */
+function waited(since: string) {
+  const t = Date.parse(since.length <= 10 ? `${since}T12:00:00Z` : since);
+  if (Number.isNaN(t)) return "";
+  const hours = (Date.now() - t) / 36e5;
+  if (hours < 1) return "just now";
+  if (hours < 24) return `${Math.floor(hours)}h`;
+  const days = Math.floor(hours / 24);
+  return `${days} ${days === 1 ? "day" : "days"}`;
 }
 
 // Attention --------------------------------------------------------------------

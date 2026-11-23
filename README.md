@@ -6,7 +6,7 @@ A private, AI-first operating system for a single business owner: dashboard, CRM
 
 ### What works today
 
-- **Overview:** live metrics, overdue and high-priority tasks, follow-ups due, pending AI approvals, active projects and recent activity. Each section fails on its own with an "unavailable" note rather than guessing. You can hide and reorder sections in Settings.
+- **Overview:** a **Needs you today** list at the top: website enquiries not yet in the CRM (last 30 days), outreach replies where it's your move (read from each account's Outreach sheet, using the Outreach page's own next-step rules), and CRM follow-ups due, longest wait first (`src/lib/data/needs-you.ts`; members see follow-ups only). Also live metrics, overdue and high-priority tasks, follow-ups due, pending AI approvals, active projects and recent activity. Each section fails on its own with an "unavailable" note rather than guessing. You can hide and reorder sections in Settings.
 - **CRM:** search, filter and sort contacts; a list view and a drag-and-drop pipeline board; contact profiles with an interaction timeline, follow-up dates, linked projects and tasks; archive or delete (with confirmation).
 - **Projects and tasks:** project cards with progress, plus a project detail page with tasks and attachments. Tasks have list, Kanban (drag and drop) and month-calendar views, and filters for status, priority, project and due date. Overdue is worked out in your business time zone.
 - **Knowledge Base:** folders, categories and tags; notes; uploads of PDF, DOCX, TXT, Markdown and CSV up to 25 MB. Files go straight to private storage via a signed URL, then the server checks them, extracts the text and indexes it. Ranked full-text search shows highlighted snippets. Embeddings are created only when `OPENAI_API_KEY` is set.
@@ -78,6 +78,7 @@ The hosted copy is at **https://business-os-weld.vercel.app** (Vercel project `b
 | `npm run test:ai` | Live test of the assistant through your local Claude Code against fake data, including that write requests only become proposals (opt-in: uses a little of your plan) |
 | `npm run test:ringly` | Runs Ringly's outreach server tests against a fake Google (which throws if anything tries to send email) and checks the copies still match the Ringly repo |
 | `npm run test:resend` | Website leads against a fake Resend: parsing the ringly.ie enquiry emails, paging, retries, and that it only reads |
+| `npm run test:needs-you` | Which outreach replies count as your move, and that Needs you goes to the top of a saved Overview layout |
 | `npm run test:gmail` | Gmail integration against a fake Gmail: parsing, drafts, retries, errors, approvals, and that nothing can send |
 | `npm run test:automations` | The outreach automations control: `apps-script/Automations.gs` against simulated Apps Script, and Business OS's side against a fake Google Sheets |
 | `npm run test:owner` | Owner mode: automatic sign-in only on this computer |

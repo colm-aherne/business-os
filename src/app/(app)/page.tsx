@@ -17,6 +17,7 @@ import {
   FollowUpsWidget,
   MetricsSkeleton,
   MetricsWidget,
+  NeedsYouWidget,
   ProjectsWidget,
   WidgetSkeleton,
 } from "./_dashboard/widgets";
@@ -86,6 +87,7 @@ async function Greeting() {
 }
 
 const SPAN: Record<Exclude<WidgetId, "metrics">, string> = {
+  needs_you: "lg:col-span-3",
   briefing: "lg:col-span-3",
   attention: "lg:col-span-2",
   follow_ups: "",
@@ -95,6 +97,7 @@ const SPAN: Record<Exclude<WidgetId, "metrics">, string> = {
 };
 
 const RENDER: Record<Exclude<WidgetId, "metrics">, () => Promise<React.ReactNode>> = {
+  needs_you: NeedsYouWidget,
   briefing: BriefingWidget,
   attention: AttentionWidget,
   follow_ups: FollowUpsWidget,
@@ -122,33 +125,40 @@ async function Widgets() {
     );
   }
 
-  const cards = visible.filter((id): id is Exclude<WidgetId, "metrics"> => id !== "metrics");
-  const metricsFirst = visible[0] === "metrics";
-
-  const metrics = visible.includes("metrics") ? (
-    <Suspense key="metrics" fallback={<MetricsSkeleton />}>
-      <MetricsWidget />
-    </Suspense>
-  ) : null;
+  // The metrics row is full width, so the cards are split into those before it and those after it, in the
+  // order chosen in Settings.
+  const at = visible.indexOf("metrics");
+  const isCard = (id: WidgetId): id is Exclude<WidgetId, "metrics"> => id !== "metrics";
+  const before = (at === -1 ? visible : visible.slice(0, at)).filter(isCard);
+  const after = at === -1 ? [] : visible.slice(at + 1).filter(isCard);
 
   return (
     <div className="grid gap-6">
-      {metricsFirst && metrics}
-      {cards.length > 0 && (
-        <div className="grid gap-4 lg:grid-cols-3">
-          {cards.map((id) => {
-            const Widget = RENDER[id];
-            return (
-              <div key={id} className={SPAN[id]}>
-                <Suspense fallback={<WidgetSkeleton />}>
-                  <Widget />
-                </Suspense>
-              </div>
-            );
-          })}
-        </div>
+      <CardGrid ids={before} />
+      {at !== -1 && (
+        <Suspense key="metrics" fallback={<MetricsSkeleton />}>
+          <MetricsWidget />
+        </Suspense>
       )}
-      {!metricsFirst && metrics}
+      <CardGrid ids={after} />
+    </div>
+  );
+}
+
+function CardGrid({ ids }: { ids: Exclude<WidgetId, "metrics">[] }) {
+  if (ids.length === 0) return null;
+  return (
+    <div className="grid gap-4 lg:grid-cols-3">
+      {ids.map((id) => {
+        const Widget = RENDER[id];
+        return (
+          <div key={id} className={SPAN[id]}>
+            <Suspense fallback={<WidgetSkeleton />}>
+              <Widget />
+            </Suspense>
+          </div>
+        );
+      })}
     </div>
   );
 }
