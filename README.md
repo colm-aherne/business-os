@@ -477,6 +477,63 @@ Why not Make: Make's free plan (1,000 credits a month) is already ~90% used by F
 
 **Not verified:** a real post to Google. That can only happen after Google approves access.
 
+## Phase 6: Team members
+
+**Status: built and live** (23 Nov 2026). **Settings → Team** lets the owner and admins add people, each with a role.
+
+| | Owner | Admin | Member |
+|---|---|---|---|
+| CRM, projects, tasks, knowledge base, activity | yes | yes | yes |
+| AI Command Centre | own conversations | own conversations | own conversations, no Gmail tools |
+| Outreach, Socials, Applications (Gmail), Analytics | yes | yes | no |
+| Business settings, Overview layout | yes | yes | no (read-only) |
+| Team: add, change roles, remove | yes | yes (never the owner) | sees who's in it |
+| Delete the business, hand it to someone else | owner only | no | no |
+
+**Adding someone**
+1. Settings → Team → **Add someone**: their email, optionally their name, and a role.
+2. Business OS creates their account and shows a **setup link**. You send it yourself: Copy, or **Email it** for a ready draft. Supabase's built-in email only reaches your own Supabase organisation, so nothing is emailed from Business OS.
+3. The link works once and for about an hour. It signs them in and asks them for their name and a password (at least 12 characters).
+4. From then on they sign in at the hosted address with their email and password.
+5. **New link** makes a fresh one, for a link that expired or a forgotten password.
+
+Links made on this computer point at the hosted site (`APP_PUBLIC_URL` in `.env.local`); on Vercel they use `NEXT_PUBLIC_SITE_URL`.
+
+**Removing someone:** **Remove** takes them out of the team. If their account existed only for this team it is deleted too, so they can't sign in at all. What they added stays.
+
+**How it works**
+- **Database** (`supabase/migrations/20261125000000_phase6_team.sql`):
+  - a `business_members` table (admin or member);
+  - one function, `business_role()`, that every rule asks: owner, admin, member or nobody;
+  - rules rewritten on top of it.
+- **AI conversations are private:** `conversations.created_by` records who started each one. Messages and the AI actions proposed in them follow the conversation, so nobody sees anyone else's chats. Existing conversations were assigned to the owner.
+- **Integrations are admin-only** in the database, so members can't reach Gmail or the outreach keys, even through the AI.
+- **Ownership can't change from the app** (a trigger), and the owner can't also be added as a member.
+- **The app:**
+  - your role travels with your business (`getActiveBusiness`);
+  - `requireAdmin` and `<AdminGate>` keep members off the admin pages, sending them back to the Overview with a note;
+  - the Outreach/Socials API and the Google connect routes refuse them;
+  - the menu and command palette hide what they can't open.
+- **Owner mode on this computer** always signs in the owner: by `OWNER_EMAIL`, else whoever owns the business. It no longer asks "which account?" once there are several.
+- **Applied to the live database** on 23 Nov 2026 through the Supabase connector, followed by a small tightening from Supabase's security check: trigger functions can no longer be called through the API.
+
+**Tests**
+- `npm run test:db` runs 26 team checks as owner, admin, member and outsider. It checks that:
+  - members share the records but not integrations, business settings or analytics;
+  - nobody can promote themselves, add the owner as a member, or join someone else's business;
+  - conversations, messages and AI actions are private to whoever started them;
+  - teammates see each other's names and outsiders don't;
+  - documents in storage are shared within the team;
+  - a removed member loses access at once.
+- **Live test on 23 Nov 2026, with a temporary account:**
+  - invited it as a member, then opened the setup link and set a password;
+  - as a member it saw only Overview, AI, CRM, Projects, Knowledge Base and Settings;
+  - Outreach sent it back to the Overview, and the Outreach, Socials and automations APIs answered 403;
+  - none of the owner's AI conversations were visible to it;
+  - promoted to admin, it got the full menu and the outreach accounts;
+  - removed by the owner, its account was deleted and its open session was refused at once;
+  - the activity log recorded the invite, the join and the removal.
+
 ## Next
 
 The rest of Phase 5: Google Calendar, n8n, specialised agents, and vector search once embeddings are on. Generate typed Supabase types once the project is linked:

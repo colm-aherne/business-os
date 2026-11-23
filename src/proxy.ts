@@ -3,7 +3,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { ownerModeOn } from "@/lib/auth/owner-mode";
 import { isSupabaseConfigured, supabasePublishableKey, supabaseUrl } from "@/lib/env";
 
-const PUBLIC_PATHS = ["/login", "/auth/callback", "/auth/owner"];
+// /auth/accept: a team member's setup link, which signs them in itself (also on this computer in owner mode).
+const PUBLIC_PATHS = ["/login", "/auth/callback", "/auth/owner", "/auth/accept"];
 
 function isPublic(pathname: string) {
   return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));

@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { logActivity } from "@/lib/activity";
-import { getActiveBusiness, getCurrentUser } from "@/lib/auth/dal";
+import { getActiveBusiness, getCurrentUser, isAdminRole } from "@/lib/auth/dal";
 import { saveConnection } from "@/lib/ringly/accounts";
 import { SENDER_SCOPES } from "@/lib/ringly/config";
 import { emailFromIdToken, exchangeCode } from "@/lib/ringly/google";
@@ -26,6 +26,7 @@ export async function GET(req: NextRequest) {
   if (!user) return NextResponse.redirect(new URL("/login", req.nextUrl.origin));
   const business = await getActiveBusiness();
   if (!business) return NextResponse.redirect(new URL("/onboarding", req.nextUrl.origin));
+  if (!isAdminRole(business.role)) return NextResponse.redirect(new URL("/?denied=1", req.nextUrl.origin));
 
   let st: { n: string; account: string; exp: number } | null = null;
   try {

@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
-import { getActiveBusiness, getCurrentUser } from "@/lib/auth/dal";
+import { getActiveBusiness, getCurrentUser, isAdminRole } from "@/lib/auth/dal";
 import { gmailAuthUrl } from "@/lib/integrations/gmail-account";
 import { googleConfigured } from "@/lib/ringly/google";
 import { adminConfigured } from "@/lib/supabase/admin";
@@ -17,7 +17,9 @@ const back = (req: NextRequest, msg: string) => {
 /** Starts Google's consent screen for the owner's Gmail. */
 export async function GET(req: NextRequest) {
   if (!(await getCurrentUser())) return NextResponse.redirect(new URL("/login", req.nextUrl.origin));
-  if (!(await getActiveBusiness())) return NextResponse.redirect(new URL("/onboarding", req.nextUrl.origin));
+  const business = await getActiveBusiness();
+  if (!business) return NextResponse.redirect(new URL("/onboarding", req.nextUrl.origin));
+  if (!isAdminRole(business.role)) return NextResponse.redirect(new URL("/?denied=1", req.nextUrl.origin));
   if (!googleConfigured()) return back(req, "Google isn't set up yet: add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.");
   if (!adminConfigured()) return back(req, "Add SUPABASE_SERVICE_ROLE_KEY so the Gmail key can be stored securely.");
 

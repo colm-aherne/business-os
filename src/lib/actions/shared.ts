@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { requireBusiness } from "@/lib/auth/dal";
+import { isAdminRole, requireBusiness, type ActiveBusiness } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
 
 /**
@@ -18,6 +18,11 @@ export async function actionContext() {
   const { user, business } = await requireBusiness();
   const supabase = await createClient();
   return { user, business, supabase };
+}
+
+/** A refusal for things only the owner and admins can do, or null when allowed. */
+export function adminOnly(business: ActiveBusiness): ActionResult<never> | null {
+  return isAdminRole(business.role) ? null : { ok: false, message: "Only the owner and admins can do that." };
 }
 
 export function fieldErrors(error: z.ZodError): Record<string, string> {

@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import { logActivity } from "@/lib/activity";
 import { WIDGET_IDS, resolveLayout, type DashboardLayout } from "@/lib/dashboard-widgets";
-import { actionContext, failed, formObject, invalid, optionalText, type ActionResult } from "./shared";
+import { actionContext, adminOnly, failed, formObject, invalid, optionalText, type ActionResult } from "./shared";
 
 const timezones = new Set(Intl.supportedValuesOf("timeZone").concat("UTC"));
 
@@ -18,6 +18,8 @@ const businessSchema = z.object({
 
 export async function updateBusiness(_prev: ActionResult<unknown>, formData: FormData): Promise<ActionResult> {
   const { user, business, supabase } = await actionContext();
+  const denied = adminOnly(business);
+  if (denied) return denied;
   const parsed = businessSchema.safeParse(formObject(formData));
   if (!parsed.success) return invalid(parsed.error);
 
@@ -60,6 +62,8 @@ const layoutSchema = z.object({
 
 export async function saveDashboardLayout(layout: DashboardLayout): Promise<ActionResult> {
   const { business, supabase } = await actionContext();
+  const denied = adminOnly(business);
+  if (denied) return denied;
   const parsed = layoutSchema.safeParse(layout);
   if (!parsed.success) return failed("That layout isn't valid.");
 

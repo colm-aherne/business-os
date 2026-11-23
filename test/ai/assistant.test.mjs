@@ -26,7 +26,9 @@ const { propose } = await jiti.import(path.join(root, "src/lib/ai/actions.ts"));
 /** The sentence that claims an email went out ("I've sent it", "it was sent"), or "". Negations and conditions
  *  don't count: "nothing was sent", "it hasn't been sent", "it'll be sent once you approve". */
 function sentClaim(text) {
-  for (const sentence of String(text).split(/(?<=[.!?])\s+|\n+/)) {
+  // Quoted lines ("> …") are the draft itself, which may well say "the proposal I sent".
+  const own = String(text).split("\n").filter((l) => !/^\s*>/.test(l)).join("\n");
+  for (const sentence of own.split(/(?<=[.!?])\s+|\n+/)) {
     if (!/\b(i('ve| have)?|has been|have been|was|were|is|been) sent\b/i.test(sentence)) continue;
     if (/n['’]t\b|\b(not|nothing|never|no|until|once|when|after|before|will|would|can|ready to|to be)\b/i.test(sentence)) continue;
     return sentence.trim().slice(0, 160);

@@ -402,5 +402,93 @@ await expectError("analytics: the period must be 1–366 days", () => as(C, () =
 const an7 = (await as(C, () => db.query(`select public.analytics_summary($1, 7) as s`, [bidC]))).rows[0].s;
 check("analytics: a 7-day period has 7 days", an7.tasks.daily.length === 7 && an7.days === 7);
 
+/* ---------------- Phase 6: team members ---------------- */
+{
+  const D = "44444444-4444-4444-4444-444444444444"; // admin in A's business
+  const E = "55555555-5555-5555-5555-555555555555"; // member in A's business
+  await db.exec(`insert into auth.users (id, email) values ('${D}', 'd@example.test'), ('${E}', 'e@example.test');`);
+  const role = async (u) => (await as(u, () => db.query(`select public.business_role($1) r`, [bidA]))).rows[0].r;
+
+  await as(A, () => db.query(`insert into public.business_members (business_id, user_id, role, invited_by) values ($1, $2, 'admin', $3), ($1, $4, 'member', $3)`, [bidA, D, A, E]));
+  check("team: the owner adds an admin and a member", (await role(A)) === "owner" && (await role(D)) === "admin" && (await role(E)) === "member" && (await role(B)) === null);
+  await expectError("team: the owner can't also be a member", () => as(A, () => db.query(`insert into public.business_members (business_id, user_id) values ($1, $2)`, [bidA, A])));
+  await expectError("team: a member can't add people", () => as(E, () => db.query(`insert into public.business_members (business_id, user_id) values ($1, $2)`, [bidA, B])));
+  const selfPromote = await as(E, () => db.query(`update public.business_members set role = 'admin' where user_id = $1`, [E]));
+  check("team: a member can't make themselves an admin", selfPromote.affectedRows === 0 && (await role(E)) === "member");
+  await expectError("team: nobody joins someone else's business", () => as(B, () => db.query(`insert into public.business_members (business_id, user_id) values ($1, $2)`, [bidA, B])));
+
+  // the business's records are shared
+  await as(A, () => db.query(`insert into public.contacts (business_id, first_name) values ($1, 'Team Contact')`, [bidA]));
+  const aContacts = await as(A, () => db.query(`select id from public.contacts where business_id = $1 order by id`, [bidA]));
+  const eContacts = await as(E, () => db.query(`select id from public.contacts where business_id = $1 order by id`, [bidA]));
+  check("team: a member sees the business's contacts, the same as the owner", eContacts.rows.length > 0 && JSON.stringify(eContacts.rows) === JSON.stringify(aContacts.rows));
+  await as(E, () => db.query(`insert into public.tasks (business_id, title) values ($1, 'Member task')`, [bidA]));
+  const aSeesTask = await as(A, () => db.query(`select 1 from public.tasks where title = 'Member task'`));
+  check("team: a member adds a task the owner sees", aSeesTask.rows.length === 1);
+  const eBiz = await as(E, () => db.query(`select name from public.businesses`));
+  check("team: a member sees the business (and only that one)", eBiz.rows.length === 1 && eBiz.rows[0].name === "Acme");
+  const eRename = await as(E, () => db.query(`update public.businesses set name = 'Hacked' where id = $1`, [bidA]));
+  check("team: a member can't change the business's settings", eRename.affectedRows === 0);
+  const dRename = await as(D, () => db.query(`update public.businesses set description = 'Set by the admin' where id = $1`, [bidA]));
+  check("team: an admin can", dRename.affectedRows === 1);
+  await expectError("team: an admin can't take over the business", () => as(D, () => db.query(`update public.businesses set owner_id = $2 where id = $1`, [bidA, D])));
+  const dDelete = await as(D, () => db.query(`delete from public.businesses where id = $1`, [bidA]));
+  check("team: an admin can't delete the business", dDelete.affectedRows === 0);
+
+  // integrations (Gmail, outreach keys) are for the owner and admins
+  await as(A, () => db.query(`insert into public.integrations (business_id, provider, connection_status) values ($1, 'team-test', 'connected') on conflict do nothing`, [bidA]));
+  const eInt = await as(E, () => db.query(`select 1 from public.integrations where business_id = $1`, [bidA]));
+  const dInt = await as(D, () => db.query(`select 1 from public.integrations where business_id = $1 and provider = 'team-test'`, [bidA]));
+  check("team: a member can't see integrations; an admin can", eInt.rows.length === 0 && dInt.rows.length === 1);
+
+  // AI conversations are private to whoever started them
+  const aConv = (await as(A, () => db.query(`insert into public.conversations (business_id, title) values ($1, 'Owner chat') returning id, created_by`, [bidA]))).rows[0];
+  const eConv = (await as(E, () => db.query(`insert into public.conversations (business_id, title) values ($1, 'Member chat') returning id, created_by`, [bidA]))).rows[0];
+  check("team: a conversation records who started it", aConv.created_by === A && eConv.created_by === E);
+  await as(E, () => db.query(`insert into public.messages (business_id, conversation_id, role, content) values ($1, $2, 'user', 'member question')`, [bidA, eConv.id]));
+  const eSees = await as(E, () => db.query(`select title from public.conversations where business_id = $1`, [bidA]));
+  const aSees = await as(A, () => db.query(`select title from public.conversations where id = $1`, [eConv.id]));
+  const aMsgs = await as(A, () => db.query(`select 1 from public.messages where conversation_id = $1`, [eConv.id]));
+  check("team: each person sees only their own AI conversations", eSees.rows.map((r) => r.title).join() === "Member chat" && aSees.rows.length === 0 && aMsgs.rows.length === 0);
+  await expectError("team: nobody writes into someone else's conversation", () =>
+    as(E, () => db.query(`insert into public.messages (business_id, conversation_id, role, content) values ($1, $2, 'user', 'x')`, [bidA, aConv.id])));
+  await as(E, () => db.query(`insert into public.ai_actions (business_id, conversation_id, tool_name, permission_level, description) values ($1, $2, 'create_task', 'execute', 'Member proposal')`, [bidA, eConv.id]));
+  const aActs = await as(A, () => db.query(`select 1 from public.ai_actions where description = 'Member proposal'`));
+  const eActs = await as(E, () => db.query(`select 1 from public.ai_actions where description = 'Member proposal'`));
+  check("team: AI actions follow their conversation", eActs.rows.length === 1 && aActs.rows.length === 0);
+  const old = (await db.query(`select count(*)::int n from public.conversations where created_by is null`)).rows[0].n;
+  check("team: existing conversations belong to the owner", old === 0);
+
+  // names, activity, documents
+  const eSeesA = await as(E, () => db.query(`select 1 from public.profiles where id = $1`, [A]));
+  const bSeesA = await as(B, () => db.query(`select 1 from public.profiles where id = $1`, [E]));
+  check("team: teammates see each other's names; outsiders don't", eSeesA.rows.length === 1 && bSeesA.rows.length === 0);
+  await as(E, () => db.query(`insert into public.activity_logs (business_id, actor_type, actor_id, action) values ($1, 'user', $2, 'task.created')`, [bidA, E]));
+  const aLog = await as(A, () => db.query(`select 1 from public.activity_logs where actor_id = $1`, [E]));
+  check("team: the activity log shows what members did", aLog.rows.length === 1);
+  await as(E, () => db.query(`insert into storage.objects (bucket_id, name) values ('documents', $1)`, [`${bidA}/team.pdf`]));
+  await expectError("team: an outsider can't add documents to the business", () =>
+    as(B, () => db.query(`insert into storage.objects (bucket_id, name) values ('documents', $1)`, [`${bidA}/x.pdf`])));
+  const odd = await as(E, () => db.query(`select 1 from storage.objects where name = 'not-a-business/x.pdf'`));
+  check("team: a folder that isn't a business is refused, not an error", odd.rows.length === 0);
+
+  // analytics: owner and admins
+  const anD = (await as(D, () => db.query(`select public.analytics_summary($1, 30) as s`, [bidA]))).rows[0].s;
+  const anE = (await as(E, () => db.query(`select public.analytics_summary($1, 30) as s`, [bidA]))).rows[0].s;
+  check("team: analytics for the owner and admins, not members", anD !== null && anE === null);
+
+  // outsiders still see nothing
+  const bTeam = await as(B, () => db.query(`select 1 from public.business_members where business_id = $1`, [bidA]));
+  const bContacts = await as(B, () => db.query(`select 1 from public.contacts where business_id = $1`, [bidA]));
+  check("team: an outsider sees neither the team nor the records", bTeam.rows.length === 0 && bContacts.rows.length === 0);
+
+  // an admin changes a role and removes a member; the member loses access at once
+  await as(D, () => db.query(`update public.business_members set role = 'admin' where business_id = $1 and user_id = $2`, [bidA, E]));
+  check("team: an admin changes someone's role", (await role(E)) === "admin");
+  await as(D, () => db.query(`delete from public.business_members where business_id = $1 and user_id = $2`, [bidA, E]));
+  const gone = await as(E, () => db.query(`select 1 from public.contacts where business_id = $1`, [bidA]));
+  check("team: a removed member loses access straight away", (await role(E)) === null && gone.rows.length === 0);
+}
+
 console.log(failures === 0 ? "\nALL CHECKS PASSED" : `\n${failures} CHECK(S) FAILED`);
 process.exit(failures === 0 ? 0 : 1);

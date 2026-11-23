@@ -16,6 +16,7 @@ import {
 import { signOut } from "@/lib/auth/actions";
 import { searchRecords, type SearchResult } from "@/lib/actions/search";
 import { allNav } from "@/lib/navigation";
+import { useRole, visibleTo } from "./role-store";
 
 const KIND = {
   contact: { label: "Contacts", icon: User },
@@ -30,6 +31,7 @@ const KIND = {
  */
 export function CommandPalette({ open, onOpenChange, canSignOut = true }: { open: boolean; onOpenChange: (open: boolean) => void; canSignOut?: boolean }) {
   const router = useRouter();
+  const role = useRole();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState(false);
@@ -72,7 +74,8 @@ export function CommandPalette({ open, onOpenChange, canSignOut = true }: { open
   }
 
   const q = query.trim().toLowerCase();
-  const pages = q ? allNav.filter((n) => n.label.toLowerCase().includes(q) || n.keywords.some((k) => k.includes(q))) : allNav;
+  const nav = visibleTo(allNav, role);
+  const pages = q ? nav.filter((n) => n.label.toLowerCase().includes(q) || n.keywords.some((k) => k.includes(q))) : nav;
   const grouped = (Object.keys(KIND) as (keyof typeof KIND)[])
     .map((kind) => ({ kind, items: results.filter((r) => r.kind === kind) }))
     .filter((g) => g.items.length > 0);

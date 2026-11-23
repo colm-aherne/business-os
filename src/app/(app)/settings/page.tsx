@@ -5,11 +5,13 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { aiStatus } from "@/lib/ai/config";
-import { requireBusiness } from "@/lib/auth/dal";
+import { isAdminRole, requireBusiness } from "@/lib/auth/dal";
+import { listTeam } from "@/lib/data/team";
 import { listPipelineStages } from "@/lib/data/crm";
 import { getDashboardLayout } from "@/lib/data/dashboard";
 import { createClient } from "@/lib/supabase/server";
 import { BusinessForm, DashboardLayoutEditor, PipelineStagesEditor, SignInForm } from "./_components/settings-forms";
+import { TeamPanel } from "./_components/team";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -32,6 +34,21 @@ export default function SettingsPage() {
           <CardContent>
             <Suspense fallback={<Skeleton className="h-64 rounded-lg" />}>
               <BusinessSection />
+            </Suspense>
+          </CardContent>
+        </Card>
+
+        <Card id="team" className="scroll-mt-20 lg:col-span-2">
+          <CardHeader>
+            <CardTitle className="text-base">Team</CardTitle>
+            <CardDescription>
+              Who can use Business OS for this business. Admins can do everything except delete the business; members work with the
+              records (CRM, projects, tasks, knowledge base) and their own AI conversations.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Suspense fallback={<Skeleton className="h-40 rounded-lg" />}>
+              <TeamSection />
             </Suspense>
           </CardContent>
         </Card>
@@ -116,6 +133,17 @@ export default function SettingsPage() {
 
 async function BusinessSection() {
   const { user, business } = await requireBusiness();
+  if (!isAdminRole(business.role)) {
+    return (
+      <div className="grid gap-1 text-sm">
+        <p>
+          <span className="font-medium">{business.name}</span>
+          {business.industry ? <span className="text-muted-foreground"> · {business.industry}</span> : null}
+        </p>
+        <p className="text-muted-foreground">The owner and admins manage the business&apos;s details. You&apos;re signed in as {user.email}.</p>
+      </div>
+    );
+  }
   const supabase = await createClient();
   const { data, error } = await supabase.from("businesses").select("description").eq("id", business.id).single();
   if (error) throw new Error(`Could not load business: ${error.message}`);
@@ -132,7 +160,15 @@ async function SignInSection() {
   return <SignInForm email={user.email} />;
 }
 
+async function TeamSection() {
+  const { user, business } = await requireBusiness();
+  const people = await listTeam(business);
+  return <TeamPanel people={people} me={user.id} canManage={isAdminRole(business.role)} businessName={business.name} />;
+}
+
 async function DashboardSection() {
+  const { business } = await requireBusiness();
+  if (!isAdminRole(business.role)) return <p className="text-sm text-muted-foreground">The owner and admins choose the Overview layout.</p>;
   const layout = await getDashboardLayout();
   return <DashboardLayoutEditor initial={layout} />;
 }

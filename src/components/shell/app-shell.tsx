@@ -9,6 +9,7 @@ import { Kbd } from "@/components/ui/kbd";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { primaryNav, secondaryNav } from "@/lib/navigation";
+import { useRole, visibleTo } from "./role-store";
 import { cn } from "@/lib/utils";
 import { CommandPalette } from "./command-palette";
 import { NotificationsMenu } from "./notifications-menu";
@@ -165,10 +166,11 @@ export function AppShell({ account, children, canSignOut = true }: { account: Re
 }
 
 function SidebarBody({ account }: { account: React.ReactNode }) {
+  const role = useRole();
   return (
     <>
       <div className="flex-1 overflow-y-auto px-2 py-2">
-        <SidebarNav items={primaryNav} label="Applications" />
+        <SidebarNav items={visibleTo(primaryNav, role)} label="Applications" />
       </div>
       <div className="grid gap-2 border-t border-sidebar-border px-2 py-2">
         <SidebarNav items={secondaryNav} label="Workspace" />

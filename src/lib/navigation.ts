@@ -19,6 +19,8 @@ export type NavItem = {
   icon: LucideIcon;
   /** Keywords the command palette matches on. */
   keywords: string[];
+  /** Owner and admins only (hidden from members; the page and the database refuse them too). */
+  adminOnly?: boolean;
 };
 
 type Route = "/" | "/assistant" | "/crm" | "/outreach" | "/socials" | "/projects" | "/knowledge" | "/analytics" | "/applications" | "/settings";
@@ -52,6 +54,7 @@ export const primaryNav: NavItem[] = [
     description: "Ringly cold email: replies, leads, send queue, scripts, stats and settings across the sending accounts.",
     icon: Send,
     keywords: ["ringly", "email", "replies", "leads", "queue", "scripts", "cold"],
+    adminOnly: true,
   },
   {
     href: "/socials",
@@ -59,6 +62,7 @@ export const primaryNav: NavItem[] = [
     description: "Ringly's social autopilot: planned and posted Facebook, Instagram and TikTok posts, skip a post, on/off.",
     icon: Megaphone,
     keywords: ["social", "facebook", "instagram", "tiktok", "posts", "autopilot", "marketing"],
+    adminOnly: true,
   },
   {
     href: "/projects",
@@ -80,6 +84,7 @@ export const primaryNav: NavItem[] = [
     description: "Task completion, AI use, approval rates and integration health.",
     icon: BarChart3,
     keywords: ["metrics", "stats", "reports", "usage", "rates"],
+    adminOnly: true,
   },
   {
     href: "/applications",
@@ -87,6 +92,7 @@ export const primaryNav: NavItem[] = [
     description: "Connected services and future modular tools.",
     icon: LayoutGrid,
     keywords: ["integrations", "gmail", "calendar", "n8n", "apps"],
+    adminOnly: true,
   },
 ];
 

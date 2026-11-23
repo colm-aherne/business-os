@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { AccountMenu } from "@/components/shell/account-menu";
 import { AppShell } from "@/components/shell/app-shell";
+import { RoleReporter } from "@/components/shell/role-store";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireBusiness } from "@/lib/auth/dal";
 import { ownerModeOn } from "@/lib/auth/owner-mode";
@@ -28,5 +29,10 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
 async function Account() {
   // Also the onboarding gate: no business yet → /onboarding.
   const { user, business } = await requireBusiness();
-  return <AccountMenu name={user.displayName} email={user.email} businessName={business.name} canSignOut={!ownerModeOn()} />;
+  return (
+    <>
+      <RoleReporter role={business.role} />
+      <AccountMenu name={user.displayName} email={user.email} businessName={business.name} canSignOut={!ownerModeOn()} />
+    </>
+  );
 }

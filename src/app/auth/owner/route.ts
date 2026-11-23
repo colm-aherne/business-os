@@ -44,11 +44,16 @@ export async function GET(request: NextRequest) {
   const admin = createAdminClient();
 
   try {
-    // Find the owner (one person, so the first page of users is plenty): by OWNER_EMAIL, or the only account there is
-    // (the owner may have changed their sign-in email in Settings). Create them, already confirmed, only if there's none.
+    // Find the owner: by OWNER_EMAIL; else whoever owns the (first) business, since team members have accounts too;
+    // else the only account there is (the owner may have changed their sign-in email in Settings). Create them, already
+    // confirmed, only if there's nobody.
     const { data: list, error: listError } = await admin.auth.admin.listUsers({ page: 1, perPage: 200 });
     if (listError) throw listError;
-    let signInEmail = list.users.find((u) => u.email?.toLowerCase() === email)?.email ?? (list.users.length === 1 ? list.users[0].email : undefined);
+    const { data: firstBusiness } = await admin.from("businesses").select("owner_id").order("created_at", { ascending: true }).limit(1).maybeSingle();
+    let signInEmail =
+      list.users.find((u) => u.email?.toLowerCase() === email)?.email ??
+      list.users.find((u) => u.id === firstBusiness?.owner_id)?.email ??
+      (list.users.length === 1 ? list.users[0].email : undefined);
     if (!signInEmail && list.users.length > 1) {
       return page("Which account?", "This Supabase project has more than one account, so Business OS can't tell which is yours. Set <code>OWNER_EMAIL</code> in <code>.env.local</code> to your sign-in email and restart.", 409);
     }

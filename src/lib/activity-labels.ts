@@ -85,6 +85,14 @@ export function describeActivity(a: ActivityEntry): { text: string; href: string
         href: m.automation === "socialAutopilot" ? "/socials" : "/outreach?tab=automations",
       };
     }
+    case "team.member_invited":
+      return { text: `Added ${String(m.email ?? "someone")} to the team as ${m.role === "admin" ? "an admin" : "a member"}`, href: "/settings#team" };
+    case "team.member_joined":
+      return { text: "Set up their account and joined the team", href: "/settings#team" };
+    case "team.role_changed":
+      return { text: `Changed someone's role to ${m.role === "admin" ? "admin" : "member"}`, href: "/settings#team" };
+    case "team.member_removed":
+      return { text: "Removed someone from the team", href: "/settings#team" };
     case "social.post_skipped":
       return { text: "Skipped a planned social post", href: "/socials" };
     case "social.post_restored":

@@ -1,6 +1,6 @@
 import "server-only";
 import { NextResponse } from "next/server";
-import { getActiveBusiness, getCurrentUser } from "@/lib/auth/dal";
+import { getActiveBusiness, getCurrentUser, isAdminRole } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
 import { businessDeps } from "./accounts";
 
@@ -16,6 +16,8 @@ export async function outreachContext() {
   if (!user) return { error: json({ error: "Sign in first." }, 401) } as const;
   const business = await getActiveBusiness();
   if (!business) return { error: json({ error: "Set up your business first." }, 403) } as const;
+  // Outreach and Socials act through the business's Google accounts: owner and admins only.
+  if (!isAdminRole(business.role)) return { error: json({ error: "Only the owner and admins can use Outreach and Socials." }, 403) } as const;
   const supabase = await createClient();
   return { user, business, supabase, deps: businessDeps(supabase, business.id) } as const;
 }

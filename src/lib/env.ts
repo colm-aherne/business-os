@@ -17,3 +17,11 @@ export function isSupabaseConfigured(): boolean {
 export function getSiteUrl(): string {
   return (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
 }
+
+/**
+ * Where team setup links point. Members use the hosted Business OS, so links made on this computer (owner mode, a
+ * localhost address) still go to the hosted site when APP_PUBLIC_URL is set.
+ */
+export function inviteBaseUrl(): string {
+  return (process.env.APP_PUBLIC_URL || getSiteUrl()).replace(/\/$/, "");
+}

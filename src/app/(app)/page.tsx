@@ -5,7 +5,8 @@ import { LayoutDashboard, SlidersHorizontal } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { requireBusiness } from "@/lib/auth/dal";
+import { DeniedNotice } from "@/components/auth/denied-notice";
+import { isAdminRole, requireBusiness } from "@/lib/auth/dal";
 import { getDashboardLayout } from "@/lib/data/dashboard";
 import type { WidgetId } from "@/lib/dashboard-widgets";
 import {
@@ -29,17 +30,31 @@ export default function OverviewPage() {
         <Suspense fallback={<HeaderSkeleton />}>
           <Greeting />
         </Suspense>
-        <Button asChild variant="ghost" size="sm" className="text-muted-foreground">
-          <Link href="/settings#dashboard">
-            <SlidersHorizontal aria-hidden />
-            Customise
-          </Link>
-        </Button>
+        <Suspense fallback={null}>
+          <CustomiseLink />
+        </Suspense>
       </div>
+      <Suspense fallback={null}>
+        <DeniedNotice />
+      </Suspense>
       <Suspense fallback={<MetricsSkeleton />}>
         <Widgets />
       </Suspense>
     </>
+  );
+}
+
+/** The Overview layout is a business setting: owner and admins. */
+async function CustomiseLink() {
+  const { business } = await requireBusiness();
+  if (!isAdminRole(business.role)) return null;
+  return (
+    <Button asChild variant="ghost" size="sm" className="text-muted-foreground">
+      <Link href="/settings#dashboard">
+        <SlidersHorizontal aria-hidden />
+        Customise
+      </Link>
+    </Button>
   );
 }
 
