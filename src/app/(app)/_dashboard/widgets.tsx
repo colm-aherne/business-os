@@ -188,7 +188,8 @@ export async function NeedsYouWidget() {
         <p className="text-sm text-muted-foreground">Nobody is waiting on you. Nice.</p>
       ) : (
         <>
-          <ul className="grid gap-1">
+          {/* minmax(0, 1fr): long replies are cut off with "…" instead of widening the card. */}
+          <ul className="grid grid-cols-[minmax(0,1fr)] gap-1">
             {shown.map((i) => {
               const Icon = SOURCE_ICON[i.source];
               const body = (
@@ -208,7 +209,7 @@ export async function NeedsYouWidget() {
               );
               const cls = "flex items-start gap-3 rounded-md px-2 py-2 text-sm outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring";
               return (
-                <li key={i.key}>
+                <li key={i.key} className="min-w-0">
                   {i.external ? (
                     <a href={i.href} target="_blank" rel="noopener noreferrer" className={cls}>
                       {body}

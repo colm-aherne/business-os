@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { requireAdmin } from "@/lib/auth/dal";
 import { loadWebsiteLeads, type WebsiteLeadRow } from "@/lib/data/website-leads";
 import { formatDateTime, formatRelative } from "@/lib/format";
-import { AddToCrmButton } from "./_components/add-to-crm-button";
+import { AddToCrmButton, DismissLeadButton } from "./_components/add-to-crm-button";
 
 export const metadata: Metadata = { title: "Website leads" };
 
@@ -55,19 +55,38 @@ async function Leads() {
   }
 
   const { business } = await requireAdmin();
-  const notInCrm = r.leads.filter((l) => !l.contactId).length;
+  const active = r.leads.filter((l) => !l.dismissed);
+  const dismissed = r.leads.filter((l) => l.dismissed);
+  const notInCrm = active.filter((l) => !l.contactId).length;
 
   return (
     <div className="grid gap-3">
       <p className="text-sm text-muted-foreground">
-        {r.leads.length} {r.leads.length === 1 ? "enquiry" : "enquiries"}
-        {notInCrm > 0 && `, ${notInCrm} not in the CRM yet`}.
+        {active.length} {active.length === 1 ? "enquiry" : "enquiries"}
+        {notInCrm > 0 && `, ${notInCrm} not in the CRM yet`}. Mark spam and sales pitches “Not a lead” to clear them from
+        your alerts and the Overview.
       </p>
-      <ul className="divide-y overflow-hidden rounded-xl border">
-        {r.leads.map((lead) => (
-          <LeadItem key={lead.id} lead={lead} timeZone={business.timezone} />
-        ))}
-      </ul>
+      {active.length > 0 ? (
+        <ul className="divide-y overflow-hidden rounded-xl border">
+          {active.map((lead) => (
+            <LeadItem key={lead.id} lead={lead} timeZone={business.timezone} />
+          ))}
+        </ul>
+      ) : (
+        <EmptyState icon={Globe} title="No website leads" description="Everything here is marked “Not a lead”." />
+      )}
+      {dismissed.length > 0 && (
+        <details className="group mt-3">
+          <summary className="cursor-pointer text-sm text-muted-foreground select-none hover:text-foreground">
+            Not leads ({dismissed.length})
+          </summary>
+          <ul className="mt-3 divide-y overflow-hidden rounded-xl border opacity-75">
+            {dismissed.map((lead) => (
+              <LeadItem key={lead.id} lead={lead} timeZone={business.timezone} />
+            ))}
+          </ul>
+        </details>
+      )}
     </div>
   );
 }
@@ -129,8 +148,9 @@ function LeadItem({ lead, timeZone }: { lead: WebsiteLeadRow; timeZone: string }
         )}
       </div>
 
-      <div className="flex items-start gap-2 sm:flex-col sm:items-end">
-        <AddToCrmButton leadId={lead.id} contactId={lead.contactId} />
+      <div className="flex flex-wrap items-start gap-2 sm:flex-col sm:items-end">
+        {!lead.dismissed && <AddToCrmButton leadId={lead.id} contactId={lead.contactId} />}
+        {!lead.contactId && <DismissLeadButton leadId={lead.id} dismissed={lead.dismissed} />}
         {replyHref && (
           <a href={replyHref} className="inline-flex h-8 items-center px-1 text-sm text-muted-foreground hover:text-foreground hover:underline">
             Reply

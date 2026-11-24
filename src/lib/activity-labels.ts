@@ -105,6 +105,10 @@ export function describeActivity(a: ActivityEntry): { text: string; href: string
       return { text: "Saved outreach settings", href: "/outreach?tab=settings" };
     case "outreach.script_saved":
       return { text: "Saved an outreach script", href: "/outreach?tab=scripts" };
+    case "website_lead.dismissed":
+      return { text: "Marked a website enquiry as not a lead", href: "/website-leads" };
+    case "website_lead.restored":
+      return { text: "Put a website enquiry back in the leads", href: "/website-leads" };
     case "settings.business_updated":
       return { text: "Updated business settings", href: "/settings" };
     default:

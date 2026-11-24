@@ -190,9 +190,24 @@ function toLead(e: FullEmail): WebsiteLead {
   };
 }
 
+/** The list of sent emails is reused for this long, so the notification bell can check on every page. */
+const LIST_FRESH_MS = 60e3;
+let recentList: { at: number; list: Promise<ListedEmail[]> } | null = null;
+/** Forget the reused list (tests, or to see a brand-new enquiry at once). */
+export function forgetWebsiteLeadList() {
+  recentList = null;
+}
+
 /** Every website lead Resend still has, newest first. */
 export async function listWebsiteLeads(): Promise<WebsiteLead[]> {
-  const listed = await listEnquiryEmails();
+  if (!recentList || Date.now() - recentList.at > LIST_FRESH_MS) {
+    const list = listEnquiryEmails();
+    recentList = { at: Date.now(), list };
+    list.catch(() => {
+      if (recentList?.list === list) recentList = null;
+    });
+  }
+  const listed = await recentList.list;
   const full = await mapLimit(listed, CONCURRENCY, (e) => getEmail(e.id));
   return full.map((e, i) => toLead({ ...e, last_event: listed[i].last_event ?? e.last_event }));
 }

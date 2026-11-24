@@ -11,6 +11,8 @@ const jiti = createJiti(import.meta.url, {
 const { needingYou } = await jiti.import(path.join(root, "src/lib/ringly/needs-you.ts"));
 const { resolveLayout } = await jiti.import(path.join(root, "src/lib/dashboard-widgets.ts"));
 const { SENDERS } = await jiti.import(path.join(root, "src/lib/ringly/config.ts"));
+const { readDismissed, withDismissed, MAX_DISMISSED } = await jiti.import(path.join(root, "src/lib/website-leads.ts"));
+const { isWaiting } = await jiti.import(path.join(root, "src/lib/data/website-leads.ts"));
 
 let fails = 0;
 const ok = (c, m) => {
@@ -72,6 +74,28 @@ const moved = resolveLayout({ dashboard: { order: ["metrics", "needs_you", "proj
 ok(moved.order[0] === "metrics" && moved.order[1] === "needs_you", "once placed, your own order wins");
 const off = resolveLayout({ dashboard: { order: ["metrics", "needs_you"], hidden: ["needs_you"] } });
 ok(off.hidden.includes("needs_you"), "it can be hidden");
+
+/* ---- website leads: "Not a lead" and what counts as waiting ---- */
+{
+  const base = { dashboard: { order: ["metrics"], hidden: [] }, briefing: { text: "hi" } };
+  const a = withDismissed(base, "id-1", true);
+  ok(readDismissed(a).join() === "id-1", "a lead can be marked not a lead");
+  ok(a.dashboard === base.dashboard && a.briefing === base.briefing, "other settings are kept");
+  ok(readDismissed(withDismissed(a, "id-1", true)).length === 1, "marking twice doesn't duplicate");
+  ok(readDismissed(withDismissed(a, "id-1", false)).length === 0, "and it can be undone");
+  ok(readDismissed(null).length === 0 && readDismissed({ websiteLeads: { dismissed: "x" } }).length === 0, "bad stored values are ignored");
+  let big = {};
+  for (let i = 0; i < MAX_DISMISSED + 5; i++) big = withDismissed(big, `id-${i}`, true);
+  const kept = readDismissed(big);
+  ok(kept.length === MAX_DISMISSED && kept.at(-1) === `id-${MAX_DISMISSED + 4}`, "the list is capped, newest kept");
+
+  const lead = (o) => ({ id: "x", receivedAt: new Date().toISOString(), email: "jo@bakery.ie", contactId: null, dismissed: false, ...o });
+  ok(isWaiting(lead({})), "a new enquiry waits on you");
+  ok(!isWaiting(lead({ contactId: "c1" })), "not once it's in the CRM");
+  ok(!isWaiting(lead({ dismissed: true })), "not once it's marked not a lead");
+  ok(!isWaiting(lead({ receivedAt: new Date(Date.now() - 31 * 864e5).toISOString() })), "not after 30 days");
+  ok(!isWaiting(lead({ email: "colmaherne2@gmail.com" })) && !isWaiting(lead({ email: "Colm@Ringly.ie" })), "your own test enquiries never wait");
+}
 
 console.log(fails ? `\n${fails} failed` : "\nall passed");
 process.exit(fails ? 1 : 0);

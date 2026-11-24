@@ -13,7 +13,7 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..")
 const jiti = createJiti(import.meta.url, {
   alias: { "server-only": path.join(root, "node_modules", "server-only", "empty.js"), "@": path.join(root, "src") },
 });
-const { parseEnquiry, listWebsiteLeads, getWebsiteLead, resendConfigured, ResendError } = await jiti.import(
+const { parseEnquiry, listWebsiteLeads, getWebsiteLead, resendConfigured, ResendError, forgetWebsiteLeadList } = await jiti.import(
   path.join(root, "src/lib/integrations/resend.ts"),
 );
 
@@ -117,7 +117,11 @@ ok(resendConfigured(), "configured with RESEND_API_KEY");
 {
   calls = [];
   await listWebsiteLeads();
-  ok(!calls.some((c) => c.path.startsWith("/emails/")), "email bodies cached after the first load");
+  ok(calls.length === 0, "the list is reused for a minute (the bell checks on every page)");
+  forgetWebsiteLeadList();
+  calls = [];
+  await listWebsiteLeads();
+  ok(calls.some((c) => c.path.startsWith("/emails?")) && !calls.some((c) => c.path.startsWith("/emails/")), "after that, only the list is fetched again; email bodies stay cached");
 }
 
 {
@@ -127,6 +131,7 @@ ok(resendConfigured(), "configured with RESEND_API_KEY");
 
 {
   let n = 0;
+  forgetWebsiteLeadList();
   script = (u) => (u.pathname === "/emails" && n++ === 0 ? json(429, { message: "slow down" }, { "retry-after": "0" }) : undefined);
   const leads = await listWebsiteLeads();
   ok(leads.length === 2 && n >= 2, "retries after a 429");
@@ -134,6 +139,7 @@ ok(resendConfigured(), "configured with RESEND_API_KEY");
 }
 
 {
+  forgetWebsiteLeadList();
   script = () => json(401, { name: "restricted_api_key", message: "This API key is restricted to only send emails" });
   let err;
   try {

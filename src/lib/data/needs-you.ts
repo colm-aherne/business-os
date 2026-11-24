@@ -2,14 +2,13 @@ import "server-only";
 import { isAdminRole, requireBusiness } from "@/lib/auth/dal";
 import { contactName, type Contact } from "@/lib/domain";
 import { todayIn } from "@/lib/format";
-import { SENDERS } from "@/lib/ringly/config";
 import { repliesNeedingYou } from "@/lib/ringly/needs-you";
 import { createClient } from "@/lib/supabase/server";
-import { loadWebsiteLeads } from "./website-leads";
+import { isWaiting, loadWebsiteLeads } from "./website-leads";
 
 /**
  * "Needs you today" on the Overview: everyone waiting on you, from three places, longest wait first.
- *   - website: ringly.ie enquiries not yet in the CRM (last 30 days)
+ *   - website: ringly.ie enquiries not yet in the CRM or marked "Not a lead" (last 30 days)
  *   - reply:   outreach replies where the next move is yours (Interested, Needs reply, overdue nudges)
  *   - follow_up: CRM contacts whose follow-up date has arrived
  * Members only see CRM follow-ups: website leads and outreach are owner-and-admin areas.
@@ -39,10 +38,6 @@ export type NeedsYou = {
   /** Whether website leads and outreach were included (owner and admins). */
   full: boolean;
 };
-
-const WEBSITE_DAYS = 30;
-/** Your own addresses: test enquiries sent from them aren't leads. */
-const OWN = new Set([...SENDERS, "colmaherne2@gmail.com", "colm.aherne@ringly.ie", "colm@ringly.ie"].map((e) => e.toLowerCase()));
 
 export async function getNeedsYou(): Promise<NeedsYou> {
   const { business } = await requireBusiness();
@@ -93,10 +88,8 @@ export async function getNeedsYou(): Promise<NeedsYou> {
   if (website) {
     if (website.state === "error") problems.push(`Website leads: ${website.message}`);
     if (website.state === "ok") {
-      const from = Date.now() - WEBSITE_DAYS * 864e5;
       for (const l of website.leads) {
-        if (l.contactId || Date.parse(l.receivedAt) < from) continue;
-        if (l.email && OWN.has(l.email.toLowerCase())) continue;
+        if (!isWaiting(l)) continue;
         items.push({
           key: `web-${l.id}`,
           source: "website",

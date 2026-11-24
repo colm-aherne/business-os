@@ -1,7 +1,11 @@
 "use server";
 
+import { refresh } from "next/cache";
 import { z } from "zod";
+import { logActivity } from "@/lib/activity";
+import { isWaiting, loadWebsiteLeads } from "@/lib/data/website-leads";
 import { ResendError, getWebsiteLead, resendConfigured, type WebsiteLead } from "@/lib/integrations/resend";
+import { withDismissed } from "@/lib/website-leads";
 import { createContact } from "./crm";
 import { actionContext, adminOnly, failed, type ActionResult } from "./shared";
 
@@ -84,4 +88,47 @@ export async function addWebsiteLeadToCrm(id: string): Promise<ActionResult<{ id
     return failed(detail ?? r.message ?? "Couldn't add this lead to the CRM.");
   }
   return { ok: true, message: "Added to the CRM", data: r.data };
+}
+
+/** Marks a website lead "Not a lead" (spam, a sales pitch, a test), or undoes that. Nothing is deleted. */
+export async function setWebsiteLeadDismissed(id: string, dismissed: boolean): Promise<ActionResult> {
+  const { user, business, supabase } = await actionContext();
+  const denied = adminOnly(business);
+  if (denied) return denied;
+  if (!resendId.safeParse(id).success) return failed("Unknown website lead.");
+
+  const { data, error } = await supabase.from("businesses").select("settings").eq("id", business.id).single();
+  if (error) return failed("We couldn't update this lead.", error);
+  const { error: saveError } = await supabase
+    .from("businesses")
+    .update({ settings: withDismissed(data?.settings, id, dismissed) })
+    .eq("id", business.id);
+  if (saveError) return failed("We couldn't update this lead.", saveError);
+
+  await logActivity(supabase, {
+    businessId: business.id,
+    actorType: "user",
+    actorId: user.id,
+    action: dismissed ? "website_lead.dismissed" : "website_lead.restored",
+    entityType: "website_lead",
+    entityId: id,
+  });
+  refresh();
+  return { ok: true, message: dismissed ? "Marked as not a lead" : "Back in your leads" };
+}
+
+export type WebsiteLeadAlert = { id: string; title: string; detail: string | null; receivedAt: string };
+
+/** Website leads waiting on you, for the notification bell. Empty for members or when Resend isn't connected. */
+export async function websiteLeadAlerts(): Promise<WebsiteLeadAlert[]> {
+  const { business } = await actionContext();
+  if (adminOnly(business) || !resendConfigured()) return [];
+  const r = await loadWebsiteLeads();
+  if (r.state !== "ok") return [];
+  return r.leads.filter((l) => isWaiting(l)).map((l) => ({
+    id: l.id,
+    title: l.business ?? l.name ?? l.email ?? "Website enquiry",
+    detail: [l.business && l.name ? l.name : null, l.service].filter(Boolean).join(" · ") || null,
+    receivedAt: l.receivedAt,
+  }));
 }
