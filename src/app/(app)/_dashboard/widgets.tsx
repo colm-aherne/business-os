@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertTriangle, ArrowRight, CalendarClock, CircleAlert, Flag, FolderKanban, Globe, History, Inbox, Mail, ShieldCheck, Sparkles } from "lucide-react";
+import { AlertTriangle, ArrowRight, AtSign, CalendarClock, CircleAlert, Flag, FolderKanban, Globe, History, Inbox, Mail, ShieldCheck, Sparkles } from "lucide-react";
 import { DueDate, PriorityBadge } from "@/components/badges";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -148,11 +148,13 @@ export function MetricsSkeleton() {
 const NEEDS_YOU_SHOWN = 10;
 const SOURCE_ICON: Record<NeedsYouSource, React.ComponentType<{ className?: string }>> = {
   website: Globe,
+  email: AtSign,
   reply: Mail,
   follow_up: CalendarClock,
 };
 const SOURCE_TONE: Record<NeedsYouSource, string> = {
   website: "border-ai/40 text-ai",
+  email: "border-ai/40 text-ai",
   reply: "border-success/40 text-success",
   follow_up: "border-warning/40 text-warning",
 };
@@ -170,6 +172,7 @@ export async function NeedsYouWidget() {
   const shown = items.slice(0, NEEDS_YOU_SHOWN);
   const links = [
     full && counts.website > 0 && { href: "/website-leads", label: `${counts.website} website ${counts.website === 1 ? "enquiry" : "enquiries"}` },
+    full && counts.email > 0 && { href: "/inbox-leads", label: `${counts.email} inbox ${counts.email === 1 ? "lead" : "leads"}` },
     full && counts.reply > 0 && { href: "/outreach", label: `${counts.reply} ${counts.reply === 1 ? "reply" : "replies"}` },
     counts.follow_up > 0 && { href: "/crm?sort=follow_up", label: `${counts.follow_up} ${counts.follow_up === 1 ? "follow-up" : "follow-ups"}` },
   ].filter((x): x is { href: string; label: string } => Boolean(x));
@@ -180,7 +183,7 @@ export async function NeedsYouWidget() {
       title="Needs you today"
       description={
         full
-          ? "Website enquiries, outreach replies where it's your move, and follow-ups due. Longest wait first."
+          ? "Website enquiries, people who emailed your ringly.ie inboxes, outreach replies where it's your move, and follow-ups due. Longest wait first."
           : "Follow-ups due. Longest wait first."
       }
     >

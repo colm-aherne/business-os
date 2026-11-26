@@ -105,6 +105,16 @@ export function describeActivity(a: ActivityEntry): { text: string; href: string
       return { text: "Saved outreach settings", href: "/outreach?tab=settings" };
     case "outreach.script_saved":
       return { text: "Saved an outreach script", href: "/outreach?tab=scripts" };
+    case "inbox_lead.dismissed":
+      return { text: "Marked an inbox email as not a lead", href: "/inbox-leads" };
+    case "inbox_lead.restored":
+      return { text: "Put an inbox email back in the leads", href: "/inbox-leads" };
+    case "zoho.connected":
+      return { text: `Connected the Zoho mailbox ${String(m.account ?? "")}`.trim(), href: "/inbox-leads" };
+    case "zoho.disconnected":
+      return { text: `Disconnected the Zoho mailbox ${String(m.account ?? "")}`.trim(), href: "/inbox-leads" };
+    case "zoho.error":
+      return { text: `Zoho mailbox problem: ${String(m.account ?? "")} ${String(m.error ?? "")}`.trim(), href: "/inbox-leads" };
     case "website_lead.dismissed":
       return { text: "Marked a website enquiry as not a lead", href: "/website-leads" };
     case "website_lead.restored":

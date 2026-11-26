@@ -3,6 +3,7 @@ import {
   BookOpen,
   FolderKanban,
   Globe,
+  Inbox,
   LayoutGrid,
   LayoutDashboard,
   Megaphone,
@@ -24,7 +25,7 @@ export type NavItem = {
   adminOnly?: boolean;
 };
 
-type Route = "/" | "/assistant" | "/crm" | "/website-leads" | "/outreach" | "/socials" | "/projects" | "/knowledge" | "/analytics" | "/applications" | "/settings";
+type Route = "/" | "/assistant" | "/crm" | "/website-leads" | "/inbox-leads" | "/outreach" | "/socials" | "/projects" | "/knowledge" | "/analytics" | "/applications" | "/settings";
 
 /** Information architecture from PRD section 4. */
 export const primaryNav: NavItem[] = [
@@ -55,6 +56,14 @@ export const primaryNav: NavItem[] = [
     description: "Enquiries from the ringly.ie contact form (via Resend); add them to the CRM in one click.",
     icon: Globe,
     keywords: ["ringly.ie", "website", "enquiries", "contact form", "resend", "inbound", "leads"],
+    adminOnly: true,
+  },
+  {
+    href: "/inbox-leads",
+    label: "Inbox leads",
+    description: "People who emailed the ringly.ie mailboxes on Zoho (colm.aherne@, joey.sharkey@, info@); add them to the CRM in one click.",
+    icon: Inbox,
+    keywords: ["zoho", "email", "inbox", "mailbox", "ringly.ie", "info@", "inbound", "leads"],
     adminOnly: true,
   },
   {

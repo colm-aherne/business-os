@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ArrowRight, Bot, CalendarDays, Send, Workflow } from "lucide-react";
+import { ArrowRight, Bot, CalendarDays, Inbox, Send, Workflow } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -10,6 +10,7 @@ import { aiStatus } from "@/lib/ai/config";
 import { requireBusiness } from "@/lib/auth/dal";
 import { formatRelative } from "@/lib/format";
 import { getGmailConnection, gmailRedirectUri } from "@/lib/integrations/gmail-account";
+import { listZohoMailboxes } from "@/lib/integrations/zoho-account";
 import { listConnections } from "@/lib/ringly/accounts";
 import { googleConfigured } from "@/lib/ringly/google";
 import { adminConfigured } from "@/lib/supabase/admin";
@@ -41,20 +42,23 @@ export default function ApplicationsPage() {
 async function Apps() {
   const { business } = await requireBusiness();
   const supabase = await createClient();
-  const [gmail, senders, log] = await Promise.all([
+  const [gmail, senders, zoho, log] = await Promise.all([
     getGmailConnection(supabase, business.id).catch(() => null),
     listConnections(supabase, business.id).catch(() => null),
+    listZohoMailboxes(supabase, business.id).catch(() => null),
     supabase
       .from("activity_logs")
       .select("id, action, actor_type, entity_type, entity_id, metadata, created_at")
       .eq("business_id", business.id)
-      .or("action.like.gmail.%,action.like.outreach.account_%")
+      .or("action.like.gmail.%,action.like.zoho.%,action.like.outreach.account_%")
       .order("created_at", { ascending: false })
       .limit(8),
   ]);
   const ai = aiStatus();
   const setupMissing = !googleConfigured() || !adminConfigured();
   const connectedSenders = senders?.filter((s) => s.connected).length ?? 0;
+  const zohoConnected = zoho?.filter((m) => m.status !== "disconnected") ?? [];
+  const zohoTrouble = zohoConnected.some((m) => m.status === "expired" || m.status === "error");
 
   return (
     <div className="grid gap-8">
@@ -117,6 +121,29 @@ async function Apps() {
           </div>
         </AppCard>
 
+        <AppCard
+          icon={Inbox}
+          name="Zoho Mail (ringly.ie)"
+          blurb="Reads the ringly.ie mailboxes so people who email them show up in Inbox leads. Read-only: Business OS can't send, move or delete mail there."
+          status={zoho ? <Status status={zohoTrouble ? "error" : zohoConnected.length ? "connected" : "disconnected"} /> : undefined}
+        >
+          <p className="text-sm">
+            {zoho
+              ? zohoConnected.length
+                ? `Connected: ${zohoConnected.map((m) => m.email).join(", ")}.`
+                : "No mailboxes connected yet."
+              : "The mailbox status couldn't be read."}
+          </p>
+          <div>
+            <Button asChild variant="ghost" size="sm">
+              <Link href="/inbox-leads">
+                Manage mailboxes
+                <ArrowRight aria-hidden />
+              </Link>
+            </Button>
+          </div>
+        </AppCard>
+
         <div className="grid gap-4 sm:grid-cols-2">
           <AppCard muted icon={CalendarDays} name="Google Calendar" blurb="Not built yet." />
           <AppCard muted icon={Workflow} name="n8n" blurb="Not built yet." />
@@ -137,7 +164,7 @@ async function Apps() {
               const d = describeActivity(a as Parameters<typeof describeActivity>[0]);
               return (
                 <li key={a.id} className="flex items-baseline justify-between gap-3 px-4 py-2.5 text-sm">
-                  <span className={cn(a.action === "gmail.error" && "text-warning")}>{d.text}</span>
+                  <span className={cn((a.action === "gmail.error" || a.action === "zoho.error") && "text-warning")}>{d.text}</span>
                   <span className="shrink-0 text-xs text-muted-foreground">{formatRelative(a.created_at)}</span>
                 </li>
               );

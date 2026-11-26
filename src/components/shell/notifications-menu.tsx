@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
-import { ArrowRight, Bell, Globe, Loader2, ShieldCheck } from "lucide-react";
+import { ArrowRight, AtSign, Bell, Globe, Loader2, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -14,13 +14,14 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { pendingApprovals } from "@/lib/actions/ai-actions";
+import { inboxLeadAlerts, type InboxLeadAlert } from "@/lib/actions/inbox-leads";
 import { websiteLeadAlerts, type WebsiteLeadAlert } from "@/lib/actions/website-leads";
 import type { ActionView } from "@/lib/ai/events";
 import { formatRelative } from "@/lib/format";
 
 /**
- * Notification centre: AI proposals waiting for the owner's decision, and ringly.ie website enquiries not yet in the
- * CRM or marked "Not a lead" (owner and admins). Refreshes on navigation and when opened; decisions happen on the
+ * Notification centre: AI proposals waiting for the owner's decision, and ringly.ie website enquiries and people who
+ * emailed the ringly.ie Zoho mailboxes, not yet in the CRM or marked "Not a lead" (owner and admins). Refreshes on navigation and when opened; decisions happen on the
  * linked pages, never from a one-click menu item.
  */
 /** Dispatch this on window after something that changes what the bell shows (a lead added or dismissed). */
@@ -45,6 +46,7 @@ function LiveNotificationsMenu() {
   const pathname = usePathname();
   const [approvals, setApprovals] = useState<ActionView[] | null>(null);
   const [leads, setLeads] = useState<WebsiteLeadAlert[] | null>(null);
+  const [inbox, setInbox] = useState<InboxLeadAlert[] | null>(null);
   const [loading, setLoading] = useState(false);
 
   const load = useCallback(async () => {
@@ -55,7 +57,7 @@ function LiveNotificationsMenu() {
       fn()
         .catch(() => new Promise<T>((resolve, reject) => setTimeout(() => fn().then(resolve, reject), 1500)))
         .then(set, () => undefined);
-    await Promise.all([once(pendingApprovals, setApprovals), once(websiteLeadAlerts, setLeads)]);
+    await Promise.all([once(pendingApprovals, setApprovals), once(websiteLeadAlerts, setLeads), once(inboxLeadAlerts, setInbox)]);
     setLoading(false);
   }, []);
 
@@ -72,9 +74,11 @@ function LiveNotificationsMenu() {
 
   const approvalCount = approvals?.length ?? 0;
   const leadCount = leads?.length ?? 0;
-  const count = approvalCount + leadCount;
+  const inboxCount = inbox?.length ?? 0;
+  const count = approvalCount + leadCount + inboxCount;
   const label = [
     leadCount && `${leadCount} new website ${leadCount === 1 ? "enquiry" : "enquiries"}`,
+    inboxCount && `${inboxCount} new inbox ${inboxCount === 1 ? "lead" : "leads"}`,
     approvalCount && `${approvalCount} waiting for approval`,
   ]
     .filter(Boolean)
@@ -102,7 +106,7 @@ function LiveNotificationsMenu() {
           <div className="px-3 py-6 text-center">
             <p className="text-sm font-medium">You&apos;re all caught up</p>
             <p className="mt-1 text-xs text-muted-foreground">
-              New website enquiries and changes the assistant proposes wait here for you.
+              New website enquiries, emails to your ringly.ie inboxes and changes the assistant proposes wait here for you.
             </p>
           </div>
         ) : (
@@ -133,7 +137,34 @@ function LiveNotificationsMenu() {
                 </DropdownMenuItem>
               </>
             )}
-            {leadCount > 0 && approvalCount > 0 && <DropdownMenuSeparator />}
+            {inboxCount > 0 && (
+              <>
+                {leadCount > 0 && <DropdownMenuSeparator />}
+                <p className="px-2 pb-1 text-xs text-muted-foreground">
+                  {inboxCount} {inboxCount === 1 ? "person" : "people"} emailed your ringly.ie inboxes
+                </p>
+                {inbox!.slice(0, 5).map((l) => (
+                  <DropdownMenuItem key={l.key} asChild className="items-start">
+                    <Link href="/inbox-leads">
+                      <AtSign className="mt-0.5 text-ai" aria-hidden />
+                      <span className="grid min-w-0 gap-0.5">
+                        <span className="truncate text-sm">{l.title}</span>
+                        <span className="truncate text-xs text-muted-foreground">
+                          {[l.detail, formatRelative(l.receivedAt)].filter(Boolean).join(" · ")}
+                        </span>
+                      </span>
+                    </Link>
+                  </DropdownMenuItem>
+                ))}
+                <DropdownMenuItem asChild>
+                  <Link href="/inbox-leads" className="justify-between">
+                    Open inbox leads
+                    <ArrowRight aria-hidden />
+                  </Link>
+                </DropdownMenuItem>
+              </>
+            )}
+            {leadCount + inboxCount > 0 && approvalCount > 0 && <DropdownMenuSeparator />}
             {approvalCount > 0 && (
               <>
                 <p className="px-2 pb-1 text-xs text-muted-foreground">

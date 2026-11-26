@@ -4,18 +4,20 @@ import { contactName, type Contact } from "@/lib/domain";
 import { todayIn } from "@/lib/format";
 import { repliesNeedingYou } from "@/lib/ringly/needs-you";
 import { createClient } from "@/lib/supabase/server";
+import { isInboxLeadWaiting, loadInboxLeads } from "./inbox-leads";
 import { isWaiting, loadWebsiteLeads } from "./website-leads";
 
 /**
  * "Needs you today" on the Overview: everyone waiting on you, from three places, longest wait first.
  *   - website: ringly.ie enquiries not yet in the CRM or marked "Not a lead" (last 30 days)
+ *   - email:   people who emailed a ringly.ie Zoho mailbox, not yet in the CRM or marked "Not a lead" (last 30 days)
  *   - reply:   outreach replies where the next move is yours (Interested, Needs reply, overdue nudges)
  *   - follow_up: CRM contacts whose follow-up date has arrived
- * Members only see CRM follow-ups: website leads and outreach are owner-and-admin areas.
+ * Members only see CRM follow-ups: website and inbox leads and outreach are owner-and-admin areas.
  * A source that fails is named in `problems`; the others still show (PRD 5.1: never guess).
  */
 
-export type NeedsYouSource = "website" | "reply" | "follow_up";
+export type NeedsYouSource = "website" | "email" | "reply" | "follow_up";
 
 export type NeedsYouItem = {
   key: string;
@@ -47,7 +49,7 @@ export async function getNeedsYou(): Promise<NeedsYou> {
   const items: NeedsYouItem[] = [];
   const today = todayIn(business.timezone);
 
-  const [followUps, website, replies] = await Promise.all([
+  const [followUps, website, inbox, replies] = await Promise.all([
     supabase
       .from("contacts")
       .select("*")
@@ -57,6 +59,7 @@ export async function getNeedsYou(): Promise<NeedsYou> {
       .order("next_follow_up_at")
       .limit(50),
     full ? loadWebsiteLeads() : null,
+    full ? loadInboxLeads() : null,
     full
       ? repliesNeedingYou(supabase, business.id).catch((e) => {
           console.error("[needs-you] outreach:", (e as Error).message);
@@ -104,6 +107,27 @@ export async function getNeedsYou(): Promise<NeedsYou> {
     }
   }
 
+  // People who emailed a ringly.ie mailbox, not in the CRM yet.
+  if (inbox) {
+    if (inbox.state === "error") problems.push(`Inbox leads: ${inbox.message}`);
+    if (inbox.state === "ok") {
+      problems.push(...inbox.problems.map((p) => `Inbox leads: ${p}`));
+      for (const l of inbox.leads) {
+        if (!isInboxLeadWaiting(l)) continue;
+        items.push({
+          key: `inbox-${l.key}`,
+          source: "email",
+          title: l.fromName ?? l.fromEmail,
+          detail: l.subject,
+          tag: "Emailed you",
+          since: l.receivedAt,
+          href: "/inbox-leads",
+          external: false,
+        });
+      }
+    }
+  }
+
   // Outreach replies where it's your move (skipping anyone already listed as a CRM follow-up).
   if (full && replies === null) problems.push("Outreach replies couldn't load.");
   if (replies) {
@@ -126,7 +150,7 @@ export async function getNeedsYou(): Promise<NeedsYou> {
   }
 
   items.sort((a, b) => (a.since || "9").localeCompare(b.since || "9"));
-  const counts = { website: 0, reply: 0, follow_up: 0 } as Record<NeedsYouSource, number>;
+  const counts = { website: 0, email: 0, reply: 0, follow_up: 0 } as Record<NeedsYouSource, number>;
   for (const i of items) counts[i.source]++;
   return { items, counts, problems, full };
 }

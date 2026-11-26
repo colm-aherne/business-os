@@ -9,8 +9,8 @@ import { cn } from "@/lib/utils";
 /* The Analytics page body (PRD 11). Presentational: everything comes from analytics_summary(). */
 
 const PROVIDER: Record<string, string> = { "claude-code": "Claude Code", "openai-compatible": "Free API key", none: "No AI", unknown: "Unknown" };
-const INTEGRATION: Record<string, string> = { gmail: "Gmail" };
-const integrationName = (p: string) => INTEGRATION[p] ?? (p.startsWith("ringly:") ? `Outreach: ${p.slice(7)}` : p);
+const INTEGRATION: Record<string, string> = { gmail: "Gmail", zoho: "Zoho Mail" };
+const integrationName = (p: string) => INTEGRATION[p] ?? (p.startsWith("ringly:") ? `Outreach: ${p.slice(7)}` : p.startsWith("zoho:") ? `Zoho: ${p.slice(5)}` : p);
 const toolName = (t: string) => TOOL_LABEL[t] ?? t;
 
 function Stat({ label, value, note, warn }: { label: string; value: React.ReactNode; note?: React.ReactNode; warn?: boolean }) {
