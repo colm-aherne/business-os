@@ -171,14 +171,16 @@ export async function getOutreachGrowth(since: string): Promise<OutreachSection>
   const supabase = await createClient();
   return section("Cold email", async () => {
     const funnel = await outreachFunnel(supabase, business.id, since);
-    const emails = funnel.repliedEmails.slice(0, 500);
+    const emails = new Set(funnel.repliedEmails);
     let inCrm = 0;
     let won = 0;
-    if (emails.length) {
-      const { data, error } = await supabase.from("contacts").select("id, email").eq("business_id", business.id).in("email", emails);
+    if (emails.size) {
+      // Contacts keep emails as typed (unique on lower(email)), so match case-insensitively here, not with .in().
+      const { data: all, error } = await supabase.from("contacts").select("id, email").eq("business_id", business.id).not("email", "is", null).limit(20000);
       if (error) throw error;
-      inCrm = data?.length ?? 0;
-      const ids = (data ?? []).map((c) => c.id as string);
+      const data = (all ?? []).filter((c) => emails.has(String(c.email).trim().toLowerCase()));
+      inCrm = data.length;
+      const ids = data.map((c) => c.id as string).slice(0, 500);
       if (ids.length) {
         const { data: sold } = await supabase.from("sales").select("contact_id").eq("business_id", business.id).in("contact_id", ids);
         won = new Set((sold ?? []).map((x) => x.contact_id)).size;
