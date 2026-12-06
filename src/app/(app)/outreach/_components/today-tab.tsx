@@ -26,7 +26,7 @@ import {
   type OutreachRow,
 } from "@/lib/ringly/view";
 import { useOutreach } from "./store";
-import { DayBars, Initials, MovePill, SnoozeButtons, StatusPill } from "./ui";
+import { DayBars, Initials, MovePill, SnoozeMenu, StatusPill } from "./ui";
 
 export function TodayTab({ go }: { go: (tab: string, group?: string) => void }) {
   const { data, view, openChat, queue, all } = useOutreach();
@@ -111,11 +111,11 @@ export function TodayTab({ go }: { go: (tab: string, group?: string) => void }) 
             ) : (
               <ul className="-mx-2 grid divide-y">
                 {act.slice(0, 10).map(([o, n]) => (
-                  <li key={o.threadId} className="py-1">
+                  <li key={o.threadId} className="flex items-start gap-1 py-1">
                     <button
                       type="button"
                       onClick={() => openChat(o.threadId)}
-                      className="grid w-full grid-cols-[auto_1fr_auto] items-center gap-3 rounded-md px-2 py-2 text-left transition-colors hover:bg-muted/50"
+                      className="grid min-w-0 flex-1 grid-cols-[auto_1fr_auto] items-center gap-3 rounded-md px-2 py-2 text-left transition-colors hover:bg-muted/50"
                     >
                       <Initials name={o.business} />
                       <span className="min-w-0">
@@ -137,9 +137,7 @@ export function TodayTab({ go }: { go: (tab: string, group?: string) => void }) 
                       </span>
                       <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
                     </button>
-                    <div className="pb-2 pl-14">
-                      <SnoozeButtons id={o.threadId} />
-                    </div>
+                    <SnoozeMenu id={o.threadId} className="mt-2.5 shrink-0" />
                   </li>
                 ))}
               </ul>

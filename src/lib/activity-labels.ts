@@ -114,19 +114,19 @@ export function describeActivity(a: ActivityEntry): { text: string; href: string
     case "outreach.script_saved":
       return { text: "Saved an outreach script", href: "/outreach?tab=scripts" };
     case "inbox_lead.dismissed":
-      return { text: "Marked an inbox email as not a lead", href: "/inbox-leads" };
+      return { text: "Marked an inbox email as not a lead", href: "/inbox" };
     case "inbox_lead.restored":
-      return { text: "Put an inbox email back in the leads", href: "/inbox-leads" };
+      return { text: "Put an inbox email back in the leads", href: "/inbox" };
     case "zoho.connected":
-      return { text: `Connected the Zoho mailbox ${String(m.account ?? "")}`.trim(), href: "/inbox-leads" };
+      return { text: `Connected the Zoho mailbox ${String(m.account ?? "")}`.trim(), href: "/inbox" };
     case "zoho.disconnected":
-      return { text: `Disconnected the Zoho mailbox ${String(m.account ?? "")}`.trim(), href: "/inbox-leads" };
+      return { text: `Disconnected the Zoho mailbox ${String(m.account ?? "")}`.trim(), href: "/inbox" };
     case "zoho.error":
-      return { text: `Zoho mailbox problem: ${String(m.account ?? "")} ${String(m.error ?? "")}`.trim(), href: "/inbox-leads" };
+      return { text: `Zoho mailbox problem: ${String(m.account ?? "")} ${String(m.error ?? "")}`.trim(), href: "/inbox" };
     case "website_lead.dismissed":
-      return { text: "Marked a website enquiry as not a lead", href: "/website-leads" };
+      return { text: "Marked a website enquiry as not a lead", href: "/inbox" };
     case "website_lead.restored":
-      return { text: "Put a website enquiry back in the leads", href: "/website-leads" };
+      return { text: "Put a website enquiry back in the leads", href: "/inbox" };
     case "settings.business_updated":
       return { text: "Updated business settings", href: "/settings" };
     default:

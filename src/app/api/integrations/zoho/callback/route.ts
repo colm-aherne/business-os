@@ -20,7 +20,7 @@ import { createClient } from "@/lib/supabase/server";
 const OAUTH_COOKIE = "bos_zoho_oauth";
 
 const back = (req: NextRequest, msg: string) => {
-  const url = new URL("/inbox-leads", req.nextUrl.origin);
+  const url = new URL("/inbox", req.nextUrl.origin);
   url.searchParams.set("msg", msg);
   const res = NextResponse.redirect(url);
   res.cookies.delete({ name: OAUTH_COOKIE, path: "/api/integrations/zoho" });

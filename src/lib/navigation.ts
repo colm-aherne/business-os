@@ -2,7 +2,6 @@ import {
   BarChart3,
   BookOpen,
   FolderKanban,
-  Globe,
   Inbox,
   LayoutGrid,
   LayoutDashboard,
@@ -26,9 +25,9 @@ export type NavItem = {
   adminOnly?: boolean;
 };
 
-type Route = "/" | "/growth" | "/assistant" | "/crm" | "/website-leads" | "/inbox-leads" | "/outreach" | "/socials" | "/projects" | "/knowledge" | "/analytics" | "/applications" | "/settings";
+type Route = "/" | "/growth" | "/assistant" | "/crm" | "/inbox" | "/outreach" | "/socials" | "/projects" | "/knowledge" | "/analytics" | "/applications" | "/settings";
 
-/** The five things Ringly runs on, in the order they're used. */
+/** The main things Ringly runs on, in the order they're used. */
 export const primaryNav: NavItem[] = [
   {
     href: "/",
@@ -36,6 +35,14 @@ export const primaryNav: NavItem[] = [
     description: "Who needs you today, follow-ups due and the key numbers.",
     icon: LayoutDashboard,
     keywords: ["overview", "dashboard", "home", "briefing", "metrics"],
+  },
+  {
+    href: "/inbox",
+    label: "Inbox",
+    description: "One inbox for everything sent to Ringly: emails to every ringly.ie address (colm.aherne@, joey.sharkey@, info@) and the ringly.ie contact form.",
+    icon: Inbox,
+    keywords: ["ringly.ie", "email", "zoho", "mailbox", "info@", "website", "enquiries", "contact form", "resend", "inbound", "leads", "inbox leads", "website leads"],
+    adminOnly: true,
   },
   {
     href: "/crm",
@@ -71,22 +78,6 @@ export const primaryNav: NavItem[] = [
 
 /** Everything else: still one click away, under "More" in the sidebar. */
 export const moreNav: NavItem[] = [
-  {
-    href: "/website-leads",
-    label: "Website leads",
-    description: "Enquiries from the ringly.ie contact form (via Resend); add them to Leads in one click.",
-    icon: Globe,
-    keywords: ["ringly.ie", "website", "enquiries", "contact form", "resend", "inbound", "leads"],
-    adminOnly: true,
-  },
-  {
-    href: "/inbox-leads",
-    label: "Inbox leads",
-    description: "People who emailed the ringly.ie mailboxes on Zoho (colm.aherne@, joey.sharkey@, info@); add them to Leads in one click.",
-    icon: Inbox,
-    keywords: ["zoho", "email", "inbox", "mailbox", "ringly.ie", "info@", "inbound", "leads"],
-    adminOnly: true,
-  },
   {
     href: "/socials",
     label: "Socials",

@@ -100,7 +100,7 @@ export async function getNeedsYou(): Promise<NeedsYou> {
           detail: [l.business && l.name ? l.name : null, l.service].filter(Boolean).join(" · ") || null,
           tag: "Website enquiry",
           since: l.receivedAt,
-          href: "/website-leads",
+          href: "/inbox",
           external: false,
         });
       }
@@ -121,7 +121,7 @@ export async function getNeedsYou(): Promise<NeedsYou> {
           detail: l.subject,
           tag: "Emailed you",
           since: l.receivedAt,
-          href: "/inbox-leads",
+          href: "/inbox",
           external: false,
         });
       }

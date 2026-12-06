@@ -2,10 +2,17 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { CircleAlert, ExternalLink, Link2, RefreshCw } from "lucide-react";
+import { ChevronDown, CircleAlert, ExternalLink, Link2, RefreshCw, Settings2 } from "lucide-react";
 import { toast } from "sonner";
 import { NativeSelect } from "@/components/native-select";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { nextStep, short } from "@/lib/ringly/view";
 import { AccountsTab } from "./accounts-tab";
@@ -19,17 +26,22 @@ import { OutreachProvider, useOutreach } from "./store";
 import { TodayTab } from "./today-tab";
 import { SyncDot } from "./ui";
 
-const TABS = [
+/** The daily tabs, always on show. */
+const MAIN_TABS = [
   ["today", "Today"],
   ["replies", "Replies"],
   ["leads", "Leads"],
   ["queue", "Send queue"],
-  ["scripts", "Scripts"],
   ["stats", "Stats"],
-  ["settings", "Settings"],
-  ["automations", "Automations"],
-  ["accounts", "Accounts"],
 ] as const;
+/** Set-and-forget tabs, under the Setup menu so the tab row fits. */
+const SETUP_TABS = [
+  ["scripts", "Scripts", "Edit the email templates"],
+  ["settings", "Settings", "Send times, follow-ups, daily limit"],
+  ["automations", "Automations", "Lead finder, sender, auto-reply on/off"],
+  ["accounts", "Accounts", "Connect the sending Gmail accounts"],
+] as const;
+const TABS = [...MAIN_TABS, ...SETUP_TABS.map(([id, label]) => [id, label] as const)];
 type TabId = (typeof TABS)[number][0];
 
 export function OutreachApp({ apiBase = "/api/outreach" }: { apiBase?: string }) {
@@ -79,6 +91,7 @@ function OutreachShell() {
     return { replies: act, leads: s.data.leads.length, queue: s.queue ? s.queue.length : "" };
   }, [s.data, s.view, s.queue]);
 
+  const setupTab = SETUP_TABS.find(([id]) => id === tab);
   const connected = s.status?.accounts.filter((a) => a.connected) ?? [];
   const noneConnected = s.status !== null && connected.length === 0;
 
@@ -86,11 +99,13 @@ function OutreachShell() {
     <div className="grid gap-6">
       <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Ringly</p>
-          <h1 className="text-2xl font-semibold tracking-tight">Outreach</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Cold email</h1>
+          <p className="mt-1.5 text-sm text-muted-foreground">
+            Ringly&apos;s cold email across every sending account: who replied, who&apos;s next and how it&apos;s going.
+          </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <NativeSelect aria-label="Which sending account to show" value={s.account} onChange={(e) => s.setAccount(e.target.value)} className="min-w-52">
+        <div className="flex flex-wrap items-center gap-2 lg:shrink-0 lg:flex-nowrap">
+          <NativeSelect aria-label="Which sending account to show" value={s.account} onChange={(e) => s.setAccount(e.target.value)} className="min-w-48">
             <option value="all">All accounts{s.all ? ` (${s.all.outreach.length})` : ""}</option>
             {(s.status?.accounts ?? []).map((a) => (
               <option key={a.email} value={a.email} disabled={!a.connected}>
@@ -107,20 +122,12 @@ function OutreachShell() {
             <RefreshCw className={cn(s.loading && "animate-spin")} aria-hidden />
             Refresh
           </Button>
-          {s.data?.sheetUrl && s.data.sheetUrl !== "#" && (
-            <Button asChild variant="ghost" size="sm">
-              <a href={s.data.sheetUrl} target="_blank" rel="noopener noreferrer">
-                Data sheet
-                <ExternalLink aria-hidden />
-              </a>
-            </Button>
-          )}
         </div>
       </header>
 
       <nav aria-label="Outreach sections" className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:px-0 [&::-webkit-scrollbar]:hidden">
         <div role="tablist" className="flex min-w-max gap-1 border-b">
-          {TABS.map(([id, label]) => {
+          {MAIN_TABS.map(([id, label]) => {
             const n = counts[id as keyof typeof counts];
             const active = tab === id;
             return (
@@ -146,10 +153,47 @@ function OutreachShell() {
                     {n}
                   </span>
                 )}
-                {id === "accounts" && noneConnected && <span className="size-1.5 rounded-full bg-warning" aria-label="needs setup" />}
               </button>
             );
           })}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                className={cn(
+                  "-mb-px ml-auto inline-flex items-center gap-1.5 border-b-2 border-transparent px-3 py-2 text-sm whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground",
+                  setupTab && "border-foreground font-medium text-foreground",
+                )}
+              >
+                <Settings2 className="size-4" aria-hidden />
+                {setupTab ? setupTab[1] : "Setup"}
+                {noneConnected && <span className="size-1.5 rounded-full bg-warning" aria-label="needs setup" />}
+                <ChevronDown className="size-3.5" aria-hidden />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-64">
+              {SETUP_TABS.map(([id, label, hint]) => (
+                <DropdownMenuItem key={id} onSelect={() => go(id)} className="flex-col items-start gap-0">
+                  <span className={cn("flex items-center gap-2", tab === id && "font-medium")}>
+                    {label}
+                    {id === "accounts" && noneConnected && <span className="size-1.5 rounded-full bg-warning" aria-label="needs setup" />}
+                  </span>
+                  <span className="text-xs text-muted-foreground">{hint}</span>
+                </DropdownMenuItem>
+              ))}
+              {s.data?.sheetUrl && s.data.sheetUrl !== "#" && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem asChild>
+                    <a href={s.data.sheetUrl} target="_blank" rel="noopener noreferrer">
+                      Open the data sheet
+                      <ExternalLink className="ml-auto" aria-hidden />
+                    </a>
+                  </DropdownMenuItem>
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </nav>
 

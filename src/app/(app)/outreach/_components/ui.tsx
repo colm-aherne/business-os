@@ -1,6 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { BellRing, ChevronDown } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { SNOOZE, initials, labelOf, nowISO, toneOf, today, type Tone } from "@/lib/ringly/view";
 import { useOutreach } from "./store";
@@ -76,6 +79,30 @@ export function SnoozeButtons({ id, label = "Remind me" }: { id: string; label?:
         </button>
       ))}
     </div>
+  );
+}
+
+/** The same reminders as SnoozeButtons, folded into one small menu so a list row stays on one line. */
+export function SnoozeMenu({ id, className }: { id: string; className?: string }) {
+  const { saveRow } = useOutreach();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="sm" className={cn("text-muted-foreground", className)}>
+          <BellRing aria-hidden />
+          <span className="sr-only 2xl:not-sr-only">Remind me</span>
+          <ChevronDown className="size-3.5" aria-hidden />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuLabel className="text-xs text-muted-foreground">Remind me</DropdownMenuLabel>
+        {SNOOZE.map(([l, when]) => (
+          <DropdownMenuItem key={l} onSelect={() => void saveRow(id, { followUp: when(), snoozed: nowISO() })}>
+            {l}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

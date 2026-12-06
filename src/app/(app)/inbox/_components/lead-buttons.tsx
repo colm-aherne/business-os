@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import type { ActionResult } from "@/lib/actions/shared";
 import { addWebsiteLeadToCrm, setWebsiteLeadDismissed } from "@/lib/actions/website-leads";
 
-/** `add` defaults to website leads; the Inbox leads page passes its own action. */
+/** `add` defaults to website-form leads; Zoho emails pass their own action. */
 export function AddToCrmButton({
   leadId,
   contactId,
@@ -27,7 +27,7 @@ export function AddToCrmButton({
       <Button asChild variant="outline" size="sm">
         <Link href={`/crm/${added}`}>
           <UserCheck aria-hidden />
-          In CRM
+          In Leads
         </Link>
       </Button>
     );
@@ -43,13 +43,13 @@ export function AddToCrmButton({
           if (r.ok && r.data) {
             setAdded(r.data.id);
             window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED));
-            toast.success(r.message ?? "Added to the CRM");
+            toast.success(r.message ?? "Added to Leads");
           } else toast.error(r.message ?? "Couldn't add this lead.");
         })
       }
     >
       {pending ? <Loader2 className="animate-spin" aria-hidden /> : <UserPlus aria-hidden />}
-      Add to CRM
+      Add to Leads
     </Button>
   );
 }

@@ -9,7 +9,7 @@ const OAUTH_COOKIE = "bos_zoho_oauth";
 const COOKIE_PATH = "/api/integrations/zoho";
 
 const back = (req: NextRequest, msg: string) => {
-  const url = new URL("/inbox-leads", req.nextUrl.origin);
+  const url = new URL("/inbox", req.nextUrl.origin);
   url.searchParams.set("msg", msg);
   return NextResponse.redirect(url);
 };

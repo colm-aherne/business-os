@@ -171,8 +171,8 @@ export async function NeedsYouWidget() {
   const { items, counts, problems, full } = r.data;
   const shown = items.slice(0, NEEDS_YOU_SHOWN);
   const links = [
-    full && counts.website > 0 && { href: "/website-leads", label: `${counts.website} website ${counts.website === 1 ? "enquiry" : "enquiries"}` },
-    full && counts.email > 0 && { href: "/inbox-leads", label: `${counts.email} inbox ${counts.email === 1 ? "lead" : "leads"}` },
+    full && counts.website > 0 && { href: "/inbox", label: `${counts.website} website ${counts.website === 1 ? "enquiry" : "enquiries"}` },
+    full && counts.email > 0 && { href: "/inbox", label: `${counts.email} inbox ${counts.email === 1 ? "lead" : "leads"}` },
     full && counts.reply > 0 && { href: "/outreach", label: `${counts.reply} ${counts.reply === 1 ? "reply" : "replies"}` },
     counts.follow_up > 0 && { href: "/crm?sort=follow_up", label: `${counts.follow_up} ${counts.follow_up === 1 ? "follow-up" : "follow-ups"}` },
   ].filter((x): x is { href: string; label: string } => Boolean(x));

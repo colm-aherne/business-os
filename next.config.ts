@@ -20,6 +20,13 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  // Website leads and Inbox leads became one Inbox page.
+  async redirects() {
+    return [
+      { source: "/website-leads", destination: "/inbox", permanent: false },
+      { source: "/inbox-leads", destination: "/inbox", permanent: false },
+    ];
+  },
   async headers() {
     return [
       {

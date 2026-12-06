@@ -136,7 +136,7 @@ async function Apps() {
           </p>
           <div>
             <Button asChild variant="ghost" size="sm">
-              <Link href="/inbox-leads">
+              <Link href="/inbox">
                 Manage mailboxes
                 <ArrowRight aria-hidden />
               </Link>

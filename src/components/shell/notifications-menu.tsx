@@ -118,7 +118,7 @@ function LiveNotificationsMenu() {
                 </p>
                 {leads!.slice(0, 5).map((l) => (
                   <DropdownMenuItem key={l.id} asChild className="items-start">
-                    <Link href="/website-leads">
+                    <Link href="/inbox">
                       <Globe className="mt-0.5 text-ai" aria-hidden />
                       <span className="grid min-w-0 gap-0.5">
                         <span className="truncate text-sm">{l.title}</span>
@@ -130,7 +130,7 @@ function LiveNotificationsMenu() {
                   </DropdownMenuItem>
                 ))}
                 <DropdownMenuItem asChild>
-                  <Link href="/website-leads" className="justify-between">
+                  <Link href="/inbox" className="justify-between">
                     Open website leads
                     <ArrowRight aria-hidden />
                   </Link>
@@ -145,7 +145,7 @@ function LiveNotificationsMenu() {
                 </p>
                 {inbox!.slice(0, 5).map((l) => (
                   <DropdownMenuItem key={l.key} asChild className="items-start">
-                    <Link href="/inbox-leads">
+                    <Link href="/inbox">
                       <AtSign className="mt-0.5 text-ai" aria-hidden />
                       <span className="grid min-w-0 gap-0.5">
                         <span className="truncate text-sm">{l.title}</span>
@@ -157,7 +157,7 @@ function LiveNotificationsMenu() {
                   </DropdownMenuItem>
                 ))}
                 <DropdownMenuItem asChild>
-                  <Link href="/inbox-leads" className="justify-between">
+                  <Link href="/inbox" className="justify-between">
                     Open inbox leads
                     <ArrowRight aria-hidden />
                   </Link>

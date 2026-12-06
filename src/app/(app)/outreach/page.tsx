@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { ListSkeleton } from "@/components/list-skeleton";
 import { OutreachApp } from "./_components/outreach-app";
 
-export const metadata: Metadata = { title: "Outreach" };
+export const metadata: Metadata = { title: "Cold email" };
 
 /**
  * Ringly outreach, ported from the Ringly Apps Script / Netlify dashboard. Everything loads in the browser from
