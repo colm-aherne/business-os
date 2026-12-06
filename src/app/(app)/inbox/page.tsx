@@ -9,6 +9,8 @@ import { loadInboxLeads, type InboxMailboxView } from "@/lib/data/inbox-leads";
 import { loadWebsiteLeads } from "@/lib/data/website-leads";
 import { formatDate } from "@/lib/format";
 import { ZOHO_EXPECTED_MAILBOXES } from "@/lib/integrations/zoho-account";
+import { coldEmailReplies } from "@/lib/ringly/needs-you";
+import { createClient } from "@/lib/supabase/server";
 import { UrlMessage } from "../applications/_components/client";
 import { Status } from "../applications/_components/cards";
 import { DisconnectMailbox } from "./_components/disconnect-mailbox";
@@ -16,19 +18,21 @@ import { InboxList, type InboxItem } from "./_components/inbox-list";
 
 export const metadata: Metadata = { title: "Inbox" };
 
-/** The website contact form shows up as this "mailbox" in the filters. */
+/** The website contact form and cold-email replies show up as these "mailboxes" in the filters. */
 const FORM = "Website form";
+const REPLIES = "Cold email replies";
 
 /**
  * One inbox for everything sent to Ringly: emails to the ringly.ie Zoho mailboxes (colm.aherne@, joey.sharkey@,
- * info@) and the ringly.ie contact form (read back from Resend). Each keeps its own "Add to Leads" and "Not a lead".
+ * info@), the ringly.ie contact form (read back from Resend) and replies to Ringly's cold emails (read from each sending
+ * account's Outreach sheet). Each keeps its own "Add to Leads"; replies are worked (and marked "no") in Cold email.
  */
 export default function InboxPage() {
   return (
     <>
       <PageHeader
         title="Inbox"
-        description="Everyone who emailed a ringly.ie address or filled in the contact form on ringly.ie, newest first. Your own mail, newsletters and alerts are left out."
+        description="Everyone who emailed a ringly.ie address, filled in the contact form on ringly.ie or replied to a cold email, newest first. Your own mail, newsletters, alerts, bounces and auto-replies are left out."
       />
       <Suspense>
         <UrlMessage />
@@ -42,9 +46,14 @@ export default function InboxPage() {
 
 async function Inbox() {
   const { business } = await requireAdmin();
-  const [mail, form] = await Promise.all([
+  const supabase = await createClient();
+  const [mail, form, cold] = await Promise.all([
     loadInboxLeads().catch((e) => ({ state: "error" as const, message: (e as Error).message || "Couldn't read the mailboxes." })),
     loadWebsiteLeads().catch((e) => ({ state: "error" as const, message: (e as Error).message || "Couldn't read the website form." })),
+    coldEmailReplies(supabase, business.id).catch((e) => {
+      console.error("[inbox] cold replies:", (e as Error).message);
+      return null;
+    }),
   ]);
 
   const problems: string[] = [];
@@ -107,11 +116,51 @@ async function Inbox() {
     problems.push(`Website form: ${form.message}`);
   }
 
+  if (cold) {
+    problems.push(...cold.problems.map((p) => `Cold email: ${p}`));
+    const emails = cold.replies.map((r) => r.email);
+    const { data: contacts, error } = emails.length
+      ? await supabase.from("contacts").select("id, email").eq("business_id", business.id).in("email", emails)
+      : { data: [] as { id: string; email: string | null }[], error: null };
+    if (error) console.error("[inbox] contact match:", error.message);
+    const byEmail = new Map((contacts ?? []).filter((c) => c.email).map((c) => [String(c.email).toLowerCase(), String(c.id)]));
+    // Someone who also emailed a ringly.ie mailbox or used the form is already listed: keep that row.
+    const seen = new Set(items.map((i) => i.email?.toLowerCase()).filter(Boolean));
+    for (const r of cold.replies) {
+      if (seen.has(r.email)) continue;
+      const freeMail = /^(gmail|googlemail|hotmail|outlook|live|yahoo|icloud|me|eircom|aol|protonmail)$/i.test(r.business.trim());
+      items.push({
+        key: `${r.account}|${r.threadId}`,
+        source: "reply",
+        receivedAt: r.at,
+        title: (!freeMail && r.business) || r.contact || r.email,
+        person: [r.contact && r.contact !== r.business ? r.contact : null, r.email].filter(Boolean).join(" · ") || null,
+        email: r.email,
+        phone: null,
+        website: null,
+        service: null,
+        subject: null,
+        body: r.said || null,
+        unread: r.move === "you",
+        count: 1,
+        to: [REPLIES],
+        openUrl: r.gmailUrl,
+        contactId: byEmail.get(r.email) ?? null,
+        dismissed: false,
+        status: r.status,
+        chatId: r.chatId,
+        account: r.account,
+      });
+    }
+  } else {
+    problems.push("Cold email replies couldn't be read.");
+  }
+
   items.sort((a, b) => b.receivedAt.localeCompare(a.receivedAt));
 
   const mailboxes = mail.state === "ok" ? mail.mailboxes : [];
   const connected = mailboxes.filter((m) => m.status !== "disconnected").map((m) => m.email);
-  const sources = [...new Set([...ZOHO_EXPECTED_MAILBOXES, ...connected])].filter((e) => connected.includes(e)).concat(FORM);
+  const sources = [...new Set([...ZOHO_EXPECTED_MAILBOXES, ...connected])].filter((e) => connected.includes(e)).concat(FORM, REPLIES);
 
   return (
     <div className="grid gap-6">

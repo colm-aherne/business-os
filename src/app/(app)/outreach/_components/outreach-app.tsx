@@ -74,6 +74,18 @@ function OutreachShell() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [msg]);
 
+  // ?chat=<chat id> (from the Inbox) opens that conversation once the data has loaded.
+  const chat = params.get("chat");
+  const hasData = !!s.data;
+  useEffect(() => {
+    if (!chat || !hasData) return;
+    s.openChat(chat);
+    const next = new URLSearchParams(params.toString());
+    next.delete("chat");
+    router.replace(`${pathname}?${next.toString()}`, { scroll: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chat, hasData]);
+
   const go = (t: string, g?: string) => {
     if (g) setGroup(g);
     const next = new URLSearchParams(params.toString());

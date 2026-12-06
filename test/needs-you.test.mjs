@@ -8,7 +8,7 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const jiti = createJiti(import.meta.url, {
   alias: { "server-only": path.join(root, "node_modules", "server-only", "empty.js"), "@": path.join(root, "src") },
 });
-const { needingYou } = await jiti.import(path.join(root, "src/lib/ringly/needs-you.ts"));
+const { needingYou, repliesFrom } = await jiti.import(path.join(root, "src/lib/ringly/needs-you.ts"));
 const { resolveLayout } = await jiti.import(path.join(root, "src/lib/dashboard-widgets.ts"));
 const { SENDERS } = await jiti.import(path.join(root, "src/lib/ringly/config.ts"));
 const { readDismissed, withDismissed, MAX_DISMISSED } = await jiti.import(path.join(root, "src/lib/website-leads.ts"));
@@ -98,6 +98,24 @@ ok(old.order[1] === "projects" && old.hidden.includes("projects") && !old.hidden
   ok(!isWaiting(lead({ dismissed: true })), "not once it's marked not a lead");
   ok(!isWaiting(lead({ receivedAt: new Date(Date.now() - 31 * 864e5).toISOString() })), "not after 30 days");
   ok(!isWaiting(lead({ email: "colmaherne2@gmail.com" })) && !isWaiting(lead({ email: "Colm@Ringly.ie" })), "your own test enquiries never wait");
+}
+
+{
+  // Cold-email replies in the Inbox: real replies only, newest message, opens in the right Gmail account.
+  const got = repliesFrom(me, [
+    ...rows,
+    row({ business: "Bounced", status: "Replied", lastReplyDate: iso(1), lastReplyFrom: "mailer-daemon@x.ie", replyType: "bounce" }),
+    row({ business: "Out Of Office", status: "Replied", lastReplyDate: iso(1), lastReplyFrom: "x@ooo.ie", replyType: "auto" }),
+  ]);
+  const by = Object.fromEntries(got.map((r) => [r.business, r]));
+  ok(by["Wants More"] && by["Asked A Question"] && by["Already Won"], "replies, yeses and wins are in the inbox");
+  ok(!by["Delivered Only"] && !by["Said No"], "no reply and a no are left out");
+  ok(!by["Bounced"] && !by["Out Of Office"], "bounces and auto-replies are left out");
+  ok(!by["My Own Follow Up"], "your own follow-up isn't their reply");
+  ok(!by["No Thread"], "rows without a thread are skipped");
+  ok(by["Asked A Question"].move === "you" && by["Asked A Question"].said === "How much is it?", "their words and whose move");
+  ok(/^\d{4}-\d\d-\d\dT/.test(by["Wants More"].at) && by["Wants More"].email === "wantsmore@example.ie", "ISO time and lower-case email");
+  ok(by["Wants More"].chatId === `${SENDERS.indexOf(me)}_t-Wants More`, "chat id matches the Cold email page");
 }
 
 console.log(fails ? `\n${fails} failed` : "\nall passed");
