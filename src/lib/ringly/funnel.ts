@@ -94,7 +94,7 @@ export async function outreachFunnel(supabase: SupabaseClient, businessId: strin
       try {
         const sheet = await deps.cache.get(`sheet-${email}`);
         if (!sheet) {
-          problems.push(`${email}: open Outreach once so Business OS can find its sheet.`);
+          problems.push(`${email}: open Outreach once so Ringly Manager can find its sheet.`);
           return { account: email, rows: [] };
         }
         return { account: email, rows: await outreachRows(await deps.token(email), sheet) };

@@ -12,7 +12,7 @@ import { getConversation, listConversations } from "@/lib/data/assistant";
 import { ChatPanel, type ChatMessage } from "./_components/chat-panel";
 import { ConversationList } from "./_components/conversation-list";
 
-export const metadata: Metadata = { title: "AI Command Centre" };
+export const metadata: Metadata = { title: "Ask AI" };
 
 type SP = Record<string, string | string[] | undefined>;
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -51,7 +51,7 @@ async function CommandCentre({ searchParams }: { searchParams: Promise<SP> }) {
       </aside>
       <section aria-label="Chat" className="min-w-0">
         <div className="mb-4 flex items-baseline justify-between gap-3">
-          <h1 className="truncate text-2xl font-semibold tracking-tight">{convo?.conversation.title ?? "AI Command Centre"}</h1>
+          <h1 className="truncate text-2xl font-semibold tracking-tight">{convo?.conversation.title ?? "Ask AI"}</h1>
           <Link href="/assistant/actions" className="ml-auto inline-flex shrink-0 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
             <History className="size-4" aria-hidden />
             AI actions

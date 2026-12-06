@@ -76,7 +76,7 @@ async function call<T>(path: string, attempt = 0): Promise<T> {
     const restricted = /restricted|sending access|not allowed/i.test(body);
     throw new ResendError(
       restricted
-        ? "The Resend key only has sending access. Business OS needs a Full access key to read sent emails."
+        ? "The Resend key only has sending access. Ringly Manager needs a Full access key to read sent emails."
         : "Resend refused the key. Check RESEND_API_KEY.",
       res.status,
     );

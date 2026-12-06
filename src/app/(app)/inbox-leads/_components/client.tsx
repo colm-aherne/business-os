@@ -15,7 +15,7 @@ export function DisconnectMailbox({ email }: { email: string }) {
         </Button>
       }
       title={`Disconnect ${email}?`}
-      description="Business OS will revoke its access to this mailbox at Zoho and delete its stored key. The mail in Zoho isn't touched. You can connect it again at any time."
+      description="Ringly Manager will revoke its access to this mailbox at Zoho and delete its stored key. The mail in Zoho isn't touched. You can connect it again at any time."
       confirmLabel="Disconnect"
       action={() => disconnectZohoMailbox(email)}
     />

@@ -152,7 +152,7 @@ export function ChatDrawer() {
             </a>
           </Button>
           <p className="text-center text-xs text-muted-foreground">
-            Opens in the account that sent this email. Business OS doesn&apos;t send email itself.
+            Opens in the account that sent this email. Ringly Manager doesn&apos;t send email itself.
           </p>
         </div>
       </SheetContent>

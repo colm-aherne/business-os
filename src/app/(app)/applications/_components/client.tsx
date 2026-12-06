@@ -33,7 +33,7 @@ export function DisconnectGmail({ email }: { email: string | null }) {
         </Button>
       }
       title="Disconnect Gmail?"
-      description={`Business OS will revoke its access to ${email ?? "this account"} at Google and delete its stored key. Your email and drafts in Gmail aren't touched. You can connect again at any time.`}
+      description={`Ringly Manager will revoke its access to ${email ?? "this account"} at Google and delete its stored key. Your email and drafts in Gmail aren't touched. You can connect again at any time.`}
       confirmLabel="Disconnect"
       action={disconnectGmail}
     />

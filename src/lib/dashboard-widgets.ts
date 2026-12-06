@@ -18,18 +18,27 @@ export const WIDGETS = {
 export type WidgetId = keyof typeof WIDGETS;
 export const WIDGET_IDS = Object.keys(WIDGETS) as WidgetId[];
 
-export type DashboardLayout = { order: WidgetId[]; hidden: WidgetId[] };
+/** v marks a layout chosen in Ringly Manager; older or missing layouts start from the simple default once. */
+export type DashboardLayout = { order: WidgetId[]; hidden: WidgetId[]; v?: number };
+
+/** Bumped when Business OS became Ringly Manager, so the Today page starts simple for everyone, once. */
+export const LAYOUT_VERSION = 2;
+
+/** The simple Today page: Needs you, Key metrics and Follow-ups. The rest can be switched back on in Settings. */
+export const SIMPLE_HIDDEN: WidgetId[] = ["briefing", "attention", "approvals", "projects", "activity"];
 
 /** New widgets that go to the top of a layout saved before they existed, instead of the bottom. */
 const NEW_AT_TOP: WidgetId[] = ["needs_you"];
 
-/** Read a stored layout defensively: unknown ids are dropped, new widgets appended (or put first, see NEW_AT_TOP). */
+/** Read a stored layout defensively: unknown ids are dropped, new widgets appended (or put first, see NEW_AT_TOP).
+ *  A layout saved before LAYOUT_VERSION keeps its order but starts from SIMPLE_HIDDEN. */
 export function resolveLayout(settings: unknown): DashboardLayout {
-  const raw = (settings as { dashboard?: { order?: unknown; hidden?: unknown } } | null)?.dashboard;
+  const raw = (settings as { dashboard?: { order?: unknown; hidden?: unknown; v?: unknown } } | null)?.dashboard;
+  const current = raw?.v === LAYOUT_VERSION;
   const isId = (v: unknown): v is WidgetId => typeof v === "string" && v in WIDGETS;
   const order = Array.isArray(raw?.order) ? raw.order.filter(isId) : [];
   for (const id of [...NEW_AT_TOP].reverse()) if (!order.includes(id)) order.unshift(id);
   for (const id of WIDGET_IDS) if (!order.includes(id)) order.push(id);
-  const hidden = Array.isArray(raw?.hidden) ? raw.hidden.filter(isId) : [];
-  return { order: Array.from(new Set(order)), hidden: Array.from(new Set(hidden)) };
+  const hidden = !current ? SIMPLE_HIDDEN : Array.isArray(raw?.hidden) ? raw.hidden.filter(isId) : [];
+  return { order: Array.from(new Set(order)), hidden: Array.from(new Set(hidden)), v: LAYOUT_VERSION };
 }

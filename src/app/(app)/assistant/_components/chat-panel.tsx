@@ -172,7 +172,7 @@ export function ChatPanel({
         {!available ? (
           <p className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning">
             <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-            No AI is available here. Run Business OS on the computer where Claude Code is signed in, or add a free key (AI_SMALL_API_KEY). See
+            No AI is available here. Run Ringly Manager on the computer where Claude Code is signed in, or add a free key (AI_SMALL_API_KEY). See
             Settings → AI.
           </p>
         ) : (

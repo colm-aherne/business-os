@@ -504,7 +504,7 @@ export async function BriefingWidget() {
           <p className="text-sm text-muted-foreground">No briefing yet. Write one to get a summary of today&apos;s priorities.</p>
         ) : (
           <p className="text-sm text-muted-foreground">
-            The briefing needs AI: sign in to Claude Code on this computer, or add a free key (AI_SMALL_API_KEY). The rest of the Overview works
+            The briefing needs AI: sign in to Claude Code on this computer, or add a free key (AI_SMALL_API_KEY). The rest of the Today page works
             without it.
           </p>
         )}

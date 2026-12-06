@@ -27,7 +27,7 @@ export function AccountsTab() {
   return (
     <div className="grid gap-4">
       <p className="max-w-3xl text-sm text-muted-foreground">
-        Each sending account gives Business OS read access to its Gmail and its Ringly sheets, and can draft and file email. Business OS
+        Each sending account gives Ringly Manager read access to its Gmail and its Ringly sheets, and can draft and file email. Ringly Manager
         never sends email: sending, drafting and lead finding keep running in each account&apos;s Apps Script copy.
       </p>
 
@@ -115,7 +115,7 @@ export function AccountsTab() {
                         </Button>
                       }
                       title={`Disconnect ${a.email}?`}
-                      description="Business OS deletes its key for this account and asks Google to revoke it. Its outreach stops showing here. Sending in Apps Script isn't affected."
+                      description="Ringly Manager deletes its key for this account and asks Google to revoke it. Its outreach stops showing here. Sending in Apps Script isn't affected."
                       confirmLabel="Disconnect"
                       action={async () => {
                         await disconnect(a.email);

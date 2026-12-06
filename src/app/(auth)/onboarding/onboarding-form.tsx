@@ -24,7 +24,7 @@ export function OnboardingForm({ displayName }: { displayName: string | null }) 
     <Card>
       <CardHeader>
         <CardTitle>{displayName ? `Welcome, ${displayName}` : "Welcome"}</CardTitle>
-        <CardDescription>Tell Business OS about the business it will run.</CardDescription>
+        <CardDescription>Tell Ringly Manager about the business it will run.</CardDescription>
       </CardHeader>
       <form action={action} noValidate>
         <CardContent className="grid gap-4">

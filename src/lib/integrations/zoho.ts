@@ -84,7 +84,7 @@ async function tokenCall(accountsServer: string, params: Record<string, string>)
     if (/invalid_code|invalid_token|invalid_grant|access_denied/i.test(err)) {
       throw new ZohoError("expired", `Zoho refused the key (${err}).`);
     }
-    if (/invalid_client/i.test(err)) throw new ZohoError("permission", "Zoho doesn't recognise Business OS's client. Check ZOHO_CLIENT_ID and ZOHO_CLIENT_SECRET.");
+    if (/invalid_client/i.test(err)) throw new ZohoError("permission", "Zoho doesn't recognise Ringly Manager's client. Check ZOHO_CLIENT_ID and ZOHO_CLIENT_SECRET.");
     throw new ZohoError("unavailable", `Zoho answered ${err}. Try again shortly.`);
   }
   return data as unknown as ZohoTokens;
@@ -221,7 +221,7 @@ export function zohoMail(opts: { mailHost: string; token: () => Promise<string>;
       return get<T>(path, attempt + 1);
     }
     if (res.status === 403 || /PERMISSION|NOT_ALLOWED|SCOPE/i.test(code)) {
-      throw new ZohoError("permission", "Zoho refused: this mailbox didn't grant Business OS read access. Reconnect it and tick the box.");
+      throw new ZohoError("permission", "Zoho refused: this mailbox didn't grant Ringly Manager read access. Reconnect it and tick the box.");
     }
     if (!res.ok) throw new ZohoError("unavailable", `Zoho Mail answered ${res.status}${code ? ` (${code})` : ""}. Try again shortly.`);
     return body.data as T;

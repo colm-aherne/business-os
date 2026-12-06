@@ -67,13 +67,16 @@ ok(q.gmailUrl.includes(encodeURIComponent(me)) && q.gmailUrl.endsWith("#all/t-As
 /* ---- layout ---- */
 const fresh = resolveLayout(null);
 ok(fresh.order[0] === "needs_you" && fresh.order[1] === "metrics", "new layouts start with Needs you, then metrics");
-const saved = resolveLayout({ dashboard: { order: ["metrics", "projects", "briefing"], hidden: ["activity"] } });
+const saved = resolveLayout({ dashboard: { order: ["metrics", "projects", "briefing"], hidden: ["activity"], v: 2 } });
 ok(saved.order[0] === "needs_you" && saved.order[1] === "metrics" && saved.order[2] === "projects", "a saved layout gets Needs you on top, the rest kept in order");
 ok(saved.hidden.join() === "activity", "hidden widgets kept");
-const moved = resolveLayout({ dashboard: { order: ["metrics", "needs_you", "projects"], hidden: [] } });
+const moved = resolveLayout({ dashboard: { order: ["metrics", "needs_you", "projects"], hidden: [], v: 2 } });
 ok(moved.order[0] === "metrics" && moved.order[1] === "needs_you", "once placed, your own order wins");
-const off = resolveLayout({ dashboard: { order: ["metrics", "needs_you"], hidden: ["needs_you"] } });
+const off = resolveLayout({ dashboard: { order: ["metrics", "needs_you"], hidden: ["needs_you"], v: 2 } });
 ok(off.hidden.includes("needs_you"), "it can be hidden");
+ok(fresh.hidden.join() === "briefing,attention,approvals,projects,activity", "a new Today page shows only Needs you, metrics and follow-ups");
+const old = resolveLayout({ dashboard: { order: ["projects", "metrics"], hidden: [] } });
+ok(old.order[1] === "projects" && old.hidden.includes("projects") && !old.hidden.includes("follow_ups"), "a layout from before Ringly Manager keeps its order but starts simple");
 
 /* ---- website leads: "Not a lead" and what counts as waiting ---- */
 {

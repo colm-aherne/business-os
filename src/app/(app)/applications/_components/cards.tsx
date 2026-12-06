@@ -66,7 +66,7 @@ export function GmailCard({
     <AppCard
       icon={Mail}
       name="Gmail"
-      blurb="Lets the assistant search and read your email when you ask, shows recent emails on contact pages, and saves approved replies to your Gmail Drafts. Business OS never sends email."
+      blurb="Lets the assistant search and read your email when you ask, shows recent emails on contact pages, and saves approved replies to your Gmail Drafts. Ringly Manager never sends email."
       status={gmail ? <Status status={gmail.status} /> : undefined}
     >
       {!gmail ? (

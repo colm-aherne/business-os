@@ -165,7 +165,7 @@ export function AnalyticsView({ raw, derived: d }: { raw: AnalyticsRaw; derived:
             </ul>
           )}
           <p className="mt-2 text-xs text-muted-foreground">
-            Cost isn&apos;t estimated: Business OS doesn&apos;t know your provider&apos;s prices. Claude Code runs on your Claude plan; a free-tier key has no
+            Cost isn&apos;t estimated: Ringly Manager doesn&apos;t know your provider&apos;s prices. Claude Code runs on your Claude plan; a free-tier key has no
             charge.
           </p>
         </div>

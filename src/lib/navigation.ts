@@ -28,41 +28,53 @@ export type NavItem = {
 
 type Route = "/" | "/growth" | "/assistant" | "/crm" | "/website-leads" | "/inbox-leads" | "/outreach" | "/socials" | "/projects" | "/knowledge" | "/analytics" | "/applications" | "/settings";
 
-/** Information architecture from PRD section 4. */
+/** The five things Ringly runs on, in the order they're used. */
 export const primaryNav: NavItem[] = [
   {
     href: "/",
-    label: "Overview",
-    description: "Business status, key metrics, priorities and recent activity.",
+    label: "Today",
+    description: "Who needs you today, follow-ups due and the key numbers.",
     icon: LayoutDashboard,
-    keywords: ["dashboard", "home", "briefing", "metrics"],
+    keywords: ["overview", "dashboard", "home", "briefing", "metrics"],
+  },
+  {
+    href: "/crm",
+    label: "Leads",
+    description: "Clinics, dentists and trades you're talking to: contacts, pipeline and customers.",
+    icon: Users,
+    keywords: ["crm", "contacts", "leads", "customers", "pipeline"],
+  },
+  {
+    href: "/outreach",
+    label: "Cold email",
+    description: "Ringly cold email: replies, leads, send queue, scripts, stats and settings across the sending accounts.",
+    icon: Send,
+    keywords: ["outreach", "ringly", "email", "replies", "leads", "queue", "scripts", "cold"],
+    adminOnly: true,
   },
   {
     href: "/growth",
     label: "Growth",
-    description: "Website visitors, social followers and content experiments, cold email, leads by channel and sales (MRR, revenue).",
+    description: "Sales and MRR, website visitors, social followers, content experiments and the cold-email funnel.",
     icon: TrendingUp,
     keywords: ["visitors", "website", "traffic", "social", "followers", "instagram", "tiktok", "sales", "revenue", "mrr", "funnel", "content", "experiments", "marketing"],
     adminOnly: true,
   },
   {
     href: "/assistant",
-    label: "AI Command Centre",
-    description: "Central assistant, conversations, tool activity and approvals.",
+    label: "Ask AI",
+    description: "Ask about leads, replies and sales; approve what the AI wants to do.",
     icon: Sparkles,
-    keywords: ["ai", "chat", "assistant", "approvals", "ask"],
+    keywords: ["ai", "chat", "assistant", "approvals", "ask", "command centre"],
   },
-  {
-    href: "/crm",
-    label: "CRM",
-    description: "Leads, customers, contact profiles and interactions.",
-    icon: Users,
-    keywords: ["contacts", "leads", "customers", "pipeline"],
-  },
+];
+
+/** Everything else: still one click away, under "More" in the sidebar. */
+export const moreNav: NavItem[] = [
   {
     href: "/website-leads",
     label: "Website leads",
-    description: "Enquiries from the ringly.ie contact form (via Resend); add them to the CRM in one click.",
+    description: "Enquiries from the ringly.ie contact form (via Resend); add them to Leads in one click.",
     icon: Globe,
     keywords: ["ringly.ie", "website", "enquiries", "contact form", "resend", "inbound", "leads"],
     adminOnly: true,
@@ -70,17 +82,9 @@ export const primaryNav: NavItem[] = [
   {
     href: "/inbox-leads",
     label: "Inbox leads",
-    description: "People who emailed the ringly.ie mailboxes on Zoho (colm.aherne@, joey.sharkey@, info@); add them to the CRM in one click.",
+    description: "People who emailed the ringly.ie mailboxes on Zoho (colm.aherne@, joey.sharkey@, info@); add them to Leads in one click.",
     icon: Inbox,
     keywords: ["zoho", "email", "inbox", "mailbox", "ringly.ie", "info@", "inbound", "leads"],
-    adminOnly: true,
-  },
-  {
-    href: "/outreach",
-    label: "Outreach",
-    description: "Ringly cold email: replies, leads, send queue, scripts, stats and settings across the sending accounts.",
-    icon: Send,
-    keywords: ["ringly", "email", "replies", "leads", "queue", "scripts", "cold"],
     adminOnly: true,
   },
   {
@@ -115,10 +119,10 @@ export const primaryNav: NavItem[] = [
   },
   {
     href: "/applications",
-    label: "Applications",
-    description: "Connected services and future modular tools.",
+    label: "Connections",
+    description: "Connected services: Gmail, Zoho, AI and the rest.",
     icon: LayoutGrid,
-    keywords: ["integrations", "gmail", "calendar", "n8n", "apps"],
+    keywords: ["applications", "integrations", "gmail", "calendar", "n8n", "apps"],
     adminOnly: true,
   },
 ];
@@ -133,7 +137,7 @@ export const secondaryNav: NavItem[] = [
   },
 ];
 
-export const allNav = [...primaryNav, ...secondaryNav];
+export const allNav = [...primaryNav, ...moreNav, ...secondaryNav];
 
 export function isActive(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);

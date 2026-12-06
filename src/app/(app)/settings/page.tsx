@@ -29,7 +29,7 @@ export default function SettingsPage() {
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle className="text-base">Business and account</CardTitle>
-            <CardDescription>How Business OS describes your business, and your own name.</CardDescription>
+            <CardDescription>How Ringly Manager describes your business, and your own name.</CardDescription>
           </CardHeader>
           <CardContent>
             <Suspense fallback={<Skeleton className="h-64 rounded-lg" />}>
@@ -42,7 +42,7 @@ export default function SettingsPage() {
           <CardHeader>
             <CardTitle className="text-base">Team</CardTitle>
             <CardDescription>
-              Who can use Business OS for this business. Admins can do everything except delete the business; members work with the
+              Who can use Ringly Manager for this business. Admins can do everything except delete the business; members work with the
               records (CRM, projects, tasks, knowledge base) and their own AI conversations.
             </CardDescription>
           </CardHeader>
@@ -57,7 +57,7 @@ export default function SettingsPage() {
           <CardHeader>
             <CardTitle className="text-base">Sign in on other devices</CardTitle>
             <CardDescription>
-              On this computer you&apos;re signed in automatically. To use the hosted Business OS on your phone or another computer, choose an email
+              On this computer you&apos;re signed in automatically. To use the hosted Ringly Manager on your phone or another computer, choose an email
               and password here. You sign in once on each device and stay signed in.
             </CardDescription>
           </CardHeader>
@@ -70,8 +70,8 @@ export default function SettingsPage() {
 
         <Card id="dashboard" className="scroll-mt-20">
           <CardHeader>
-            <CardTitle className="text-base">Overview layout</CardTitle>
-            <CardDescription>Choose which sections the Overview shows, and in what order. Changes save automatically.</CardDescription>
+            <CardTitle className="text-base">Today page layout</CardTitle>
+            <CardDescription>Choose which sections the Today page shows, and in what order. Changes save automatically.</CardDescription>
           </CardHeader>
           <CardContent>
             <Suspense fallback={<Skeleton className="h-72 rounded-lg" />}>
@@ -168,7 +168,7 @@ async function TeamSection() {
 
 async function DashboardSection() {
   const { business } = await requireBusiness();
-  if (!isAdminRole(business.role)) return <p className="text-sm text-muted-foreground">The owner and admins choose the Overview layout.</p>;
+  if (!isAdminRole(business.role)) return <p className="text-sm text-muted-foreground">The owner and admins choose the Today page layout.</p>;
   const layout = await getDashboardLayout();
   return <DashboardLayoutEditor initial={layout} />;
 }
@@ -197,7 +197,7 @@ function AiSection() {
       <div className="grid gap-2 text-sm text-muted-foreground">
         <p>
           <b className="text-foreground">Claude Code</b> runs the assistant through the Claude Code signed in on this computer, using your plan.
-          It only works while Business OS runs here, and it&apos;s locked to Business OS&apos;s read-only tools: no shell, files or web.
+          It only works while Ringly Manager runs here, and it&apos;s locked to Ringly Manager&apos;s read-only tools: no shell, files or web.
           Choose the model with <code className="font-mono">AI_CLAUDE_MODEL</code> (sonnet by default).
         </p>
         <p>

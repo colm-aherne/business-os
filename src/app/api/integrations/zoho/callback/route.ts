@@ -50,7 +50,7 @@ export async function GET(req: NextRequest) {
   if (!code) return back(req, "Zoho didn't send a code. Try again.");
   // An account in another Zoho data centre names its own accounts server; only Zoho's are accepted.
   const accountsServer = params.get("accounts-server") ? zohoAccountsServer(params.get("accounts-server")) : ZOHO_DEFAULT_ACCOUNTS;
-  if (!accountsServer) return back(req, "Zoho sent the sign-in back from an address Business OS doesn't trust. Nothing was connected.");
+  if (!accountsServer) return back(req, "Zoho sent the sign-in back from an address Ringly Manager doesn't trust. Nothing was connected.");
 
   let tokens;
   try {

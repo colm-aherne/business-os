@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { logActivity } from "@/lib/activity";
-import { WIDGET_IDS, resolveLayout, type DashboardLayout } from "@/lib/dashboard-widgets";
+import { LAYOUT_VERSION, WIDGET_IDS, resolveLayout, type DashboardLayout } from "@/lib/dashboard-widgets";
 import { actionContext, adminOnly, failed, formObject, invalid, optionalText, type ActionResult } from "./shared";
 
 const timezones = new Set(Intl.supportedValuesOf("timeZone").concat("UTC"));
@@ -70,7 +70,7 @@ export async function saveDashboardLayout(layout: DashboardLayout): Promise<Acti
   const { data, error } = await supabase.from("businesses").select("settings").eq("id", business.id).single();
   if (error) return failed("We couldn't save the layout.", error);
 
-  const settings = { ...((data?.settings as Record<string, unknown>) ?? {}), dashboard: resolveLayout({ dashboard: parsed.data }) };
+  const settings = { ...((data?.settings as Record<string, unknown>) ?? {}), dashboard: resolveLayout({ dashboard: { ...parsed.data, v: LAYOUT_VERSION } }) };
   const { error: saveError } = await supabase.from("businesses").update({ settings }).eq("id", business.id);
   if (saveError) return failed("We couldn't save the layout.", saveError);
   refresh();

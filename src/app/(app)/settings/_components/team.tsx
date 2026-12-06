@@ -169,8 +169,8 @@ function InviteForm({ onInvited }: { onInvited: (l: SetupLink) => void }) {
 
 function SetupLinkBox({ link, businessName, onClose }: { link: SetupLink; businessName: string; onClose: () => void }) {
   const [copied, setCopied] = useState(false);
-  const subject = `You're invited to ${businessName} on Business OS`;
-  const body = `Hi,\n\nI've added you to ${businessName} on Business OS. Open this link to set up your account and choose a password:\n\n${link.link}\n\nThe link works once and expires after about an hour; if it has, ask me for a new one.\n`;
+  const subject = `You're invited to ${businessName} on Ringly Manager`;
+  const body = `Hi,\n\nI've added you to ${businessName} on Ringly Manager. Open this link to set up your account and choose a password:\n\n${link.link}\n\nThe link works once and expires after about an hour; if it has, ask me for a new one.\n`;
   return (
     <div role="status" className="grid gap-3 rounded-lg border border-ai/40 bg-ai-muted p-4">
       <div>

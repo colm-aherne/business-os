@@ -17,7 +17,7 @@ export const GMAIL_SCOPES = [
 /** The permissions in plain words, shown before connecting. */
 export const GMAIL_PERMISSIONS = [
   { scope: "gmail.readonly", label: "Read and search your email", why: "So the assistant and contact pages can find and read messages when you ask." },
-  { scope: "gmail.compose", label: "Create drafts", why: "So approved replies are saved to your Gmail Drafts. Business OS never sends them; you do." },
+  { scope: "gmail.compose", label: "Create drafts", why: "So approved replies are saved to your Gmail Drafts. Ringly Manager never sends them; you do." },
   { scope: "email", label: "See your email address", why: "To show which account is connected." },
 ] as const;
 

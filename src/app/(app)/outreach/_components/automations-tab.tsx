@@ -136,7 +136,7 @@ export function AutomationsTab() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <p className="max-w-2xl text-sm text-muted-foreground">
           Ringly&apos;s ready-made automations run as Google Apps Script in each sending account. Switch them on or off, dry-run them or run them once
-          from here. Each account picks up what you ask within {CONTROL_EVERY_MIN} minutes and reports back. Business OS itself never sends.
+          from here. Each account picks up what you ask within {CONTROL_EVERY_MIN} minutes and reports back. Ringly Manager itself never sends.
         </p>
         <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}>
           <RefreshCw className={cn(loading && "animate-spin")} aria-hidden />

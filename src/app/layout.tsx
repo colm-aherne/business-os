@@ -15,13 +15,13 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: { default: "Business OS", template: "%s · Business OS" },
-  description: "An AI-first operating system for your business.",
+  title: { default: "Ringly Manager", template: "%s · Ringly Manager" },
+  description: "Run Ringly: leads, cold email, growth and sales in one place.",
   robots: { index: false, follow: false },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#1b1c20",
+  themeColor: "#12262d",
   colorScheme: "dark",
 };
 

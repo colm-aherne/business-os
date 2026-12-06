@@ -55,7 +55,7 @@
 }
 
 /*
- * Business OS design tokens: a single dark charcoal theme (PRD 9).
+ * Ringly Manager design tokens: one dark theme tinted with Ringly teal; mint (#a8dbe8) is the primary colour.
  * Neutrals carry a faint cool tint; colour is reserved for meaning
  * (AI activity, success, warning, destructive) rather than decoration.
  */
@@ -63,20 +63,20 @@
   color-scheme: dark;
   --radius: 0.5rem;
 
-  --background: oklch(0.175 0.004 265);
-  --foreground: oklch(0.955 0.003 265);
-  --card: oklch(0.205 0.005 265);
+  --background: oklch(0.175 0.012 220);
+  --foreground: oklch(0.955 0.008 220);
+  --card: oklch(0.205 0.013 220);
   --card-foreground: var(--foreground);
-  --popover: oklch(0.225 0.005 265);
+  --popover: oklch(0.225 0.013 220);
   --popover-foreground: var(--foreground);
 
-  --primary: oklch(0.93 0.004 265);
-  --primary-foreground: oklch(0.19 0.004 265);
-  --secondary: oklch(0.255 0.006 265);
+  --primary: oklch(0.86 0.05 215); /* Ringly mint #a8dbe8 */
+  --primary-foreground: oklch(0.31 0.05 220); /* Ringly teal-ink #0f3743 */
+  --secondary: oklch(0.255 0.015 220);
   --secondary-foreground: var(--foreground);
-  --muted: oklch(0.235 0.005 265);
-  --muted-foreground: oklch(0.7 0.01 265);
-  --accent: oklch(0.265 0.007 265);
+  --muted: oklch(0.235 0.013 220);
+  --muted-foreground: oklch(0.7 0.02 220);
+  --accent: oklch(0.265 0.016 220);
   --accent-foreground: var(--foreground);
 
   --destructive: oklch(0.68 0.19 24);
@@ -87,7 +87,7 @@
 
   --border: oklch(1 0 0 / 8%);
   --input: oklch(1 0 0 / 12%);
-  --ring: oklch(0.66 0.09 255);
+  --ring: oklch(0.7 0.07 215);
 
   /* Categorical chart series, validated for colour-vision deficiency on the dark surface (dataviz validator). */
   --viz-1: #3987e5;
@@ -99,11 +99,11 @@
   --chart-4: oklch(0.7 0.14 310);
   --chart-5: oklch(0.68 0.19 24);
 
-  --sidebar: oklch(0.155 0.004 265);
-  --sidebar-foreground: oklch(0.86 0.005 265);
+  --sidebar: oklch(0.155 0.012 220);
+  --sidebar-foreground: oklch(0.86 0.013 220);
   --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: var(--primary-foreground);
-  --sidebar-accent: oklch(0.225 0.006 265);
+  --sidebar-accent: oklch(0.225 0.015 220);
   --sidebar-accent-foreground: var(--foreground);
   --sidebar-border: oklch(1 0 0 / 7%);
   --sidebar-ring: var(--ring);
@@ -123,6 +123,6 @@
     @apply font-sans;
   }
   ::selection {
-    background: oklch(0.74 0.11 255 / 30%);
+    background: oklch(0.86 0.05 215 / 30%);
   }
 }

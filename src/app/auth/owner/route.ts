@@ -29,12 +29,12 @@ function oneAtATime<T>(fn: () => Promise<T>): Promise<T> {
 export async function GET(request: NextRequest) {
   if (!ownerModeOn()) return NextResponse.redirect(new URL("/login", request.url));
   if (!isLocalHost(request.headers.get("host")) || !isLocalHost(request.nextUrl.host)) {
-    return page("Not available", "Automatic sign-in only works on the computer Business OS runs on.", 403);
+    return page("Not available", "Automatic sign-in only works on the computer Ringly Manager runs on.", 403);
   }
   if (!adminConfigured()) {
     return page(
       "One step left",
-      "Add your Supabase <b>service role</b> key to <code>.env.local</code> as <code>SUPABASE_SERVICE_ROLE_KEY=…</code> (Supabase → Project Settings → API Keys → secret key), then restart Business OS. It lets Business OS sign you in without a password.",
+      "Add your Supabase <b>service role</b> key to <code>.env.local</code> as <code>SUPABASE_SERVICE_ROLE_KEY=…</code> (Supabase → Project Settings → API Keys → secret key), then restart Ringly Manager. It lets Ringly Manager sign you in without a password.",
       503,
     );
   }
@@ -55,7 +55,7 @@ export async function GET(request: NextRequest) {
       list.users.find((u) => u.id === firstBusiness?.owner_id)?.email ??
       (list.users.length === 1 ? list.users[0].email : undefined);
     if (!signInEmail && list.users.length > 1) {
-      return page("Which account?", "This Supabase project has more than one account, so Business OS can't tell which is yours. Set <code>OWNER_EMAIL</code> in <code>.env.local</code> to your sign-in email and restart.", 409);
+      return page("Which account?", "This Supabase project has more than one account, so Ringly Manager can't tell which is yours. Set <code>OWNER_EMAIL</code> in <code>.env.local</code> to your sign-in email and restart.", 409);
     }
     if (!signInEmail) {
       const { error } = await admin.auth.admin.createUser({ email, email_confirm: true, user_metadata: { display_name: "Owner" } });

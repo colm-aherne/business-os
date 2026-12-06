@@ -22,7 +22,7 @@ import {
   WidgetSkeleton,
 } from "./_dashboard/widgets";
 
-export const metadata: Metadata = { title: "Overview" };
+export const metadata: Metadata = { title: "Today" };
 
 export default function OverviewPage() {
   return (
@@ -115,10 +115,10 @@ async function Widgets() {
       <EmptyState
         icon={LayoutDashboard}
         title="All widgets are hidden"
-        description="Choose what the Overview shows in Settings."
+        description="Choose what the Today page shows in Settings."
         action={
           <Button asChild variant="outline">
-            <Link href="/settings#dashboard">Customise the Overview</Link>
+            <Link href="/settings#dashboard">Customise the Today page</Link>
           </Button>
         }
       />
@@ -152,7 +152,7 @@ function CardGrid({ ids }: { ids: Exclude<WidgetId, "metrics">[] }) {
       {ids.map((id) => {
         const Widget = RENDER[id];
         return (
-          <div key={id} className={SPAN[id]}>
+          <div key={id} className={ids.length === 1 ? "lg:col-span-3" : SPAN[id]}>
             <Suspense fallback={<WidgetSkeleton />}>
               <Widget />
             </Suspense>

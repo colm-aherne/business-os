@@ -43,7 +43,7 @@ export default function SetupPage() {
         <BrandMark className="mb-8" />
         <h1 className="text-2xl font-semibold tracking-tight">Connect your database</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Business OS stores everything in your own Supabase project. It isn&apos;t configured yet.
+          Ringly Manager stores everything in your own Supabase project. It isn&apos;t configured yet.
         </p>
         <ol className="mt-8 grid gap-3">
           {steps.map((step, i) => (

@@ -42,7 +42,7 @@ export function LoginForm({ signupAllowed }: { signupAllowed: boolean }) {
         <CardTitle>{isSignUp ? "Create the owner account" : "Sign in"}</CardTitle>
         <CardDescription>
           {isSignUp
-            ? "This account owns your Business OS workspace."
+            ? "This account owns your Ringly Manager workspace."
             : "Welcome back. Sign in to your workspace."}
         </CardDescription>
       </CardHeader>

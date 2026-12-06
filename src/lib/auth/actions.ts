@@ -61,7 +61,7 @@ export async function signIn(_prev: AuthFormState, formData: FormData): Promise<
 
 export async function signUp(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
   if (!isSignupAllowed()) {
-    return { status: "error", message: "Sign-up is turned off for this Business OS." };
+    return { status: "error", message: "Sign-up is turned off for this Ringly Manager." };
   }
 
   const parsed = signUpSchema.safeParse({

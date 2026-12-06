@@ -64,7 +64,7 @@ async function Leads() {
       <p className="text-sm text-muted-foreground">
         {active.length} {active.length === 1 ? "enquiry" : "enquiries"}
         {notInCrm > 0 && `, ${notInCrm} not in the CRM yet`}. Mark spam and sales pitches “Not a lead” to clear them from
-        your alerts and the Overview.
+        your alerts and the Today page.
       </p>
       {active.length > 0 ? (
         <ul className="divide-y overflow-hidden rounded-xl border">

@@ -27,7 +27,7 @@ export default function ApplicationsPage() {
     <>
       <PageHeader
         title="Applications"
-        description="Optional services connected to Business OS. Everything else keeps working without them, and you can disconnect any of them at any time."
+        description="Optional services connected to Ringly Manager. Everything else keeps working without them, and you can disconnect any of them at any time."
       />
       <Suspense>
         <UrlMessage />
@@ -124,7 +124,7 @@ async function Apps() {
         <AppCard
           icon={Inbox}
           name="Zoho Mail (ringly.ie)"
-          blurb="Reads the ringly.ie mailboxes so people who email them show up in Inbox leads. Read-only: Business OS can't send, move or delete mail there."
+          blurb="Reads the ringly.ie mailboxes so people who email them show up in Inbox leads. Read-only: Ringly Manager can't send, move or delete mail there."
           status={zoho ? <Status status={zohoTrouble ? "error" : zohoConnected.length ? "connected" : "disconnected"} /> : undefined}
         >
           <p className="text-sm">

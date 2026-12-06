@@ -2,21 +2,23 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Menu, PanelLeftClose, PanelLeftOpen, Search, Sparkles } from "lucide-react";
+import { ChevronRight, Menu, PanelLeftClose, PanelLeftOpen, Search, Sparkles } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { primaryNav, secondaryNav } from "@/lib/navigation";
+import { moreNav, primaryNav, secondaryNav } from "@/lib/navigation";
 import { useRole, visibleTo } from "./role-store";
 import { cn } from "@/lib/utils";
 import { CommandPalette } from "./command-palette";
 import { NotificationsMenu } from "./notifications-menu";
 import { ShellContext, type ShellState } from "./shell-context";
 import { SidebarNav } from "./sidebar-nav";
+import { useShell } from "./shell-context";
 
 const COLLAPSE_KEY = "bos.sidebar.collapsed";
+const MORE_KEY = "bos.sidebar.more";
 
 /**
  * Persistent chrome (PRD 4): collapsible sidebar, global search, command palette,
@@ -107,7 +109,7 @@ export function AppShell({ account, children, canSignOut = true }: { account: Re
         <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
           <SheetContent side="left" className="w-72 gap-0 bg-sidebar p-0" showCloseButton={false}>
             <SheetTitle className="sr-only">Navigation</SheetTitle>
-            <SheetDescription className="sr-only">Move between Business OS applications</SheetDescription>
+            <SheetDescription className="sr-only">Move between Ringly Manager applications</SheetDescription>
             <ShellContext value={expandedShell}>
               <div className="flex h-14 items-center px-4">
                 <BrandMark />
@@ -170,13 +172,55 @@ function SidebarBody({ account }: { account: React.ReactNode }) {
   return (
     <>
       <div className="flex-1 overflow-y-auto px-2 py-2">
-        <SidebarNav items={visibleTo(primaryNav, role)} label="Applications" />
+        <SidebarNav items={visibleTo(primaryNav, role)} label="Main" />
+        <MoreGroup items={visibleTo(moreNav, role)} />
       </div>
       <div className="grid gap-2 border-t border-sidebar-border px-2 py-2">
         <SidebarNav items={secondaryNav} label="Workspace" />
         {account}
       </div>
     </>
+  );
+}
+
+/** The less-used pages, folded away under "More" so the sidebar stays short. Remembers open or closed. */
+function MoreGroup({ items }: { items: typeof moreNav }) {
+  const { collapsed } = useShell();
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    try {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (localStorage.getItem(MORE_KEY) === "1") setOpen(true);
+    } catch {}
+  }, []);
+
+  if (items.length === 0) return null;
+
+  function toggle() {
+    setOpen((prev) => {
+      try {
+        localStorage.setItem(MORE_KEY, prev ? "0" : "1");
+      } catch {}
+      return !prev;
+    });
+  }
+
+  return (
+    <div className="mt-3 border-t border-sidebar-border pt-3">
+      {!collapsed && (
+        <button
+          type="button"
+          onClick={toggle}
+          aria-expanded={open}
+          className="mb-1 flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-xs font-medium tracking-wide text-muted-foreground uppercase outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+        >
+          <ChevronRight className={cn("size-3.5 transition-transform", open && "rotate-90")} aria-hidden />
+          More
+        </button>
+      )}
+      {(open || collapsed) && <SidebarNav items={items} label="More" />}
+    </div>
   );
 }
 

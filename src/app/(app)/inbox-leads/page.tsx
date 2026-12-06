@@ -89,7 +89,7 @@ async function Leads() {
             {active.length} {active.length === 1 ? "person" : "people"}
             {notInCrm > 0 && `, ${notInCrm} not in the CRM yet`}
             {r.hidden > 0 && `. ${r.hidden} automatic ${r.hidden === 1 ? "email" : "emails"} left out`}. Mark spam and
-            sales pitches &ldquo;Not a lead&rdquo; to clear them from your alerts and the Overview.
+            sales pitches &ldquo;Not a lead&rdquo; to clear them from your alerts and the Today page.
           </p>
           {active.length > 0 ? (
             <ul className="divide-y overflow-hidden rounded-xl border">
@@ -165,7 +165,7 @@ function Mailboxes({ mailboxes }: { mailboxes: InboxMailboxView[] }) {
       {missing > 0 && (
         <p className="border-t px-4 py-2.5 text-xs text-muted-foreground">
           Zoho connects whichever ringly.ie mailbox is signed in to Zoho in this browser. To add another, sign out of Zoho
-          first (or use a private window), click Connect a mailbox and sign in as that mailbox. Business OS only gets read
+          first (or use a private window), click Connect a mailbox and sign in as that mailbox. Ringly Manager only gets read
           access: it can&apos;t send, move or delete mail.
         </p>
       )}

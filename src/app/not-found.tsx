@@ -11,7 +11,7 @@ export default function NotFound() {
         <p className="mt-1.5 text-sm text-muted-foreground">That page doesn&apos;t exist or has moved.</p>
       </div>
       <Button asChild variant="outline">
-        <Link href="/">Back to Overview</Link>
+        <Link href="/">Back to Today</Link>
       </Button>
     </main>
   );
