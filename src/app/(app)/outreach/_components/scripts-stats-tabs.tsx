@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState } from "react";
 import { FileText, Loader2 } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
@@ -208,7 +209,13 @@ export function StatsTab() {
   const O = data.outreach;
   return (
     <div className="grid gap-6">
-      <p className="text-sm text-muted-foreground">Reply rates by account, script, niche and day. Your own follow-ups aren&apos;t counted as replies.</p>
+      <p className="text-sm text-muted-foreground">
+        Reply and interested rates by account, script, niche, week and day. Your own follow-ups aren&apos;t counted as replies. The whole funnel to sales is on{" "}
+        <Link href="/growth" className="underline">
+          Growth
+        </Link>
+        .
+      </p>
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Last 30 days</CardTitle>
@@ -220,9 +227,18 @@ export function StatsTab() {
       <StatTable title="By account" label="Account" rows={O} keyOf={(o) => short(o.account)} />
       <StatTable title="By script" label="Script" rows={O} keyOf={(o) => o.script} />
       <StatTable title="By niche" label="Niche" rows={O} keyOf={(o) => o.niche} />
+      <StatTable title="By week sent" label="Week of" rows={O} keyOf={(o) => weekOf(day(o.sent))} byKey />
       <StatTable title="By day sent" label="Day" rows={O} keyOf={(o) => day(o.sent)} byKey />
     </div>
   );
+}
+
+/** Monday of the week a YYYY-MM-DD falls in ("" stays ""). */
+function weekOf(d: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return d;
+  const t = new Date(`${d}T12:00:00Z`);
+  t.setUTCDate(t.getUTCDate() - ((t.getUTCDay() + 6) % 7));
+  return t.toISOString().slice(0, 10);
 }
 
 function StatTable({ title, label, rows, keyOf, byKey }: { title: string; label: string; rows: OutreachRow[]; keyOf: (o: OutreachRow) => string; byKey?: boolean }) {
@@ -249,6 +265,7 @@ function StatTable({ title, label, rows, keyOf, byKey }: { title: string; label:
         </span>
       </td>
       <td className="px-4 py-2 text-right font-mono tabular-nums">{g.int}</td>
+      <td className="px-4 py-2 text-right font-mono tabular-nums">{pct(g.int, g.sent)}</td>
       <td className="px-4 py-2 text-right font-mono tabular-nums">{g.bnc}</td>
     </tr>
   );
@@ -265,6 +282,7 @@ function StatTable({ title, label, rows, keyOf, byKey }: { title: string; label:
               <th scope="col" className="px-4 py-2 text-right font-medium">Replies</th>
               <th scope="col" className="px-4 py-2 text-right font-medium">Reply rate</th>
               <th scope="col" className="px-4 py-2 text-right font-medium">Interested</th>
+              <th scope="col" className="px-4 py-2 text-right font-medium">Interested rate</th>
               <th scope="col" className="px-4 py-2 text-right font-medium">Bounced</th>
             </tr>
           </thead>
@@ -276,7 +294,7 @@ function StatTable({ title, label, rows, keyOf, byKey }: { title: string; label:
               </>
             ) : (
               <tr>
-                <td colSpan={6} className="px-4 py-6 text-center text-muted-foreground">
+                <td colSpan={7} className="px-4 py-6 text-center text-muted-foreground">
                   Nothing sent yet.
                 </td>
               </tr>
