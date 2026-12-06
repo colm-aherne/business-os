@@ -27,6 +27,14 @@ export function describeActivity(a: ActivityEntry): { text: string; href: string
       return { text: "Scheduled a follow-up", href: link("/crm") };
     case "contact.follow_up_cleared":
       return { text: "Cleared a follow-up", href: link("/crm") };
+    case "sale.recorded":
+      return { text: `Recorded a sale${name ? `: ${name}` : ""}`, href: a.entity_type === "contact" ? link("/crm") : "/growth" };
+    case "sale.ended":
+      return { text: "Marked a sale as cancelled", href: a.entity_type === "contact" ? link("/crm") : "/growth" };
+    case "sale.reopened":
+      return { text: "Reopened a sale", href: a.entity_type === "contact" ? link("/crm") : "/growth" };
+    case "sale.deleted":
+      return { text: "Deleted a sale", href: null };
     case "interaction.logged":
       return { text: `Logged a ${String(m.type ?? "interaction")}`, href: link("/crm") };
     case "project.created":

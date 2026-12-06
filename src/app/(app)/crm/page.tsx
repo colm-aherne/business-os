@@ -9,7 +9,7 @@ import { PageHeader } from "@/components/page-header";
 import { SearchInput, SelectFilter, ViewTabs } from "@/components/url-filters";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { requireBusiness } from "@/lib/auth/dal";
+import { isAdminRole, requireBusiness } from "@/lib/auth/dal";
 import { CONTACT_SORTS, listContacts, listPipelineStages, type ContactFilters } from "@/lib/data/crm";
 import { CONTACT_TYPES, CONTACT_TYPE_LABEL, PRIORITIES, PRIORITY_LABEL, contactName } from "@/lib/domain";
 import { formatDate, formatRelative, todayIn } from "@/lib/format";
@@ -127,7 +127,7 @@ async function CrmContent({ searchParams }: { searchParams: Promise<SP> }) {
           />
         )
       ) : view === "pipeline" ? (
-        <PipelineBoard contacts={contacts} stages={stages} />
+        <PipelineBoard contacts={contacts} stages={stages} canSell={isAdminRole(business.role)} />
       ) : (
         <div className="overflow-hidden rounded-xl border">
           <Table>

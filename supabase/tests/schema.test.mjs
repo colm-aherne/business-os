@@ -490,5 +490,46 @@ check("analytics: a 7-day period has 7 days", an7.tasks.daily.length === 7 && an
   check("team: a removed member loses access straight away", (await role(E)) === null && gone.rows.length === 0);
 }
 
+/* ---------------- Phase 7: growth (sales, site hits, social) ---------------- */
+{
+  const D = "44444444-4444-4444-4444-444444444444"; // still an admin in A's business
+  const F = "66666666-6666-6666-6666-666666666666"; // a member
+  await db.exec(`insert into auth.users (id, email) values ('${F}', 'f@example.test');`);
+  await as(A, () => db.query(`insert into public.business_members (business_id, user_id, role, invited_by) values ($1, $2, 'member', $3)`, [bidA, F, A]));
+
+  const c = (await as(A, () => db.query(`insert into public.contacts (business_id, first_name, lead_source) values ($1, 'Buyer', 'ringly.ie website') returning id`, [bidA]))).rows[0].id;
+  const sale = (await as(D, () => db.query(
+    `insert into public.sales (business_id, contact_id, service, setup_amount, monthly_amount, lead_source) values ($1, $2, 'ai_receptionist', 99, 99, 'ringly.ie website') returning id`,
+    [bidA, c],
+  ))).rows[0].id;
+  check("growth: an admin records a sale", Boolean(sale));
+  const fSales = await as(F, () => db.query(`select 1 from public.sales where business_id = $1`, [bidA]));
+  const bSales = await as(B, () => db.query(`select 1 from public.sales where business_id = $1`, [bidA]));
+  check("growth: members and outsiders don't see sales", fSales.rows.length === 0 && bSales.rows.length === 0);
+  await expectError("growth: a member can't record a sale", () => as(F, () => db.query(`insert into public.sales (business_id, setup_amount) values ($1, 5)`, [bidA])));
+  await expectError("growth: no negative amounts", () => as(A, () => db.query(`insert into public.sales (business_id, setup_amount) values ($1, -1)`, [bidA])));
+  await expectError("growth: a sale can't end before it starts", () => as(A, () => db.query(`insert into public.sales (business_id, started_at, ended_at) values ($1, '2026-12-01', '2026-11-01')`, [bidA])));
+  const cB = (await as(B, () => db.query(`insert into public.contacts (business_id, first_name) values ($1, 'Other') returning id`, [bidB]))).rows[0].id;
+  await expectError("growth: a sale can't point at another business's contact", () => as(A, () => db.query(`insert into public.sales (business_id, contact_id) values ($1, $2)`, [bidA, cB])));
+  await as(A, () => db.query(`delete from public.contacts where id = $1`, [c]));
+  const kept = (await as(A, () => db.query(`select contact_id, business_id, lead_source from public.sales where id = $1`, [sale]))).rows[0];
+  check("growth: deleting the contact keeps the sale and its source", kept && kept.contact_id === null && kept.business_id === bidA && kept.lead_source === "ringly.ie website");
+
+  await as(A, () => db.query(`insert into public.site_hits (business_id, path, referrer, utm_source, device, country, entry) values ($1, '/', 'l.instagram.com', 'instagram', 'mobile', 'IE', true)`, [bidA]));
+  await expectError("growth: a hit's country is a two-letter code", () => as(A, () => db.query(`insert into public.site_hits (business_id, path, country) values ($1, '/', 'Ireland')`, [bidA])));
+  const fHits = await as(F, () => db.query(`select 1 from public.site_hits`));
+  const dHits = await as(D, () => db.query(`select 1 from public.site_hits where business_id = $1`, [bidA]));
+  check("growth: site hits for the owner and admins only", fHits.rows.length === 0 && dHits.rows.length === 1);
+
+  await as(A, () => db.query(`insert into public.social_snapshots (business_id, platform, day, followers, source) values ($1, 'instagram', '2026-12-06', 32, 'windsor')`, [bidA]));
+  await expectError("growth: one snapshot per platform per day", () => as(A, () => db.query(`insert into public.social_snapshots (business_id, platform, day, followers) values ($1, 'instagram', '2026-12-06', 33)`, [bidA])));
+  await expectError("growth: only known platforms", () => as(A, () => db.query(`insert into public.social_snapshots (business_id, platform, day) values ($1, 'myspace', '2026-12-06')`, [bidA])));
+  await as(A, () => db.query(`insert into public.social_posts (business_id, platform, external_id, content_type, views) values ($1, 'instagram', 'p1', 'pov', 51)`, [bidA]));
+  await expectError("growth: one row per post per platform", () => as(A, () => db.query(`insert into public.social_posts (business_id, platform, external_id) values ($1, 'instagram', 'p1')`, [bidA])));
+  const fPosts = await as(F, () => db.query(`select 1 from public.social_posts`));
+  const bPosts = await as(B, () => db.query(`select 1 from public.social_posts`));
+  check("growth: social numbers for the owner and admins only", fPosts.rows.length === 0 && bPosts.rows.length === 0);
+}
+
 console.log(failures === 0 ? "\nALL CHECKS PASSED" : `\n${failures} CHECK(S) FAILED`);
 process.exit(failures === 0 ? 0 : 1);

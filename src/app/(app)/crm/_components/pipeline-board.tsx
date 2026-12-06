@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useOptimistic, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { PriorityBadge } from "@/components/badges";
@@ -14,7 +15,8 @@ import { cn } from "@/lib/utils";
  * Kanban view of the CRM pipeline. Drag a card between columns, or use the
  * "Stage" menu on each card (keyboard and touch friendly).
  */
-export function PipelineBoard({ contacts, stages }: { contacts: Contact[]; stages: PipelineStage[] }) {
+export function PipelineBoard({ contacts, stages, canSell = false }: { contacts: Contact[]; stages: PipelineStage[]; canSell?: boolean }) {
+  const router = useRouter();
   const [optimistic, moveOptimistic] = useOptimistic(contacts, (state, move: { id: string; stageId: string | null }) =>
     state.map((c) => (c.id === move.id ? { ...c, stage_id: move.stageId } : c)),
   );
@@ -28,6 +30,12 @@ export function PipelineBoard({ contacts, stages }: { contacts: Contact[]; stage
       moveOptimistic({ id, stageId });
       const result = await setContactStage(id, stageId);
       if (!result.ok) toast.error(result.message ?? "Couldn't move the contact.");
+      else if (canSell && stages.find((s) => s.id === stageId)?.is_won) {
+        toast.success(`${contactName(current)} won! Record what they bought so it counts in Growth.`, {
+          action: { label: "Record sale", onClick: () => router.push(`/crm/${id}?sale=1`) },
+          duration: 10000,
+        });
+      }
     });
   }
 

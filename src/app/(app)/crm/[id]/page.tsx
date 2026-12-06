@@ -10,13 +10,16 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { NewProjectButton, NewTaskButton } from "@/components/work/work-forms";
 import { TaskList } from "@/components/work/task-list";
-import { requireBusiness } from "@/lib/auth/dal";
+import { isAdminRole, requireBusiness } from "@/lib/auth/dal";
 import { contactOptions, getContactDetail, listPipelineStages } from "@/lib/data/crm";
+import { listSales } from "@/lib/data/sales";
 import { projectOptions } from "@/lib/data/work";
+import { SERVICE_LABEL, formatMoney, isActive, salesTotals } from "@/lib/sales";
 import { INTERACTION_TYPE_LABEL, contactName } from "@/lib/domain";
 import { formatDate, formatDateTime, formatRelative, todayIn } from "@/lib/format";
 import { EditContactButton } from "../_components/contact-form";
 import { RecentEmails, RecentEmailsSkeleton } from "../_components/recent-emails";
+import { RecordSaleButton, SaleActions } from "../_components/sales-controls";
 import {
   ArchiveContactButton,
   DeleteContactButton,
@@ -28,7 +31,7 @@ import {
 
 export const metadata: Metadata = { title: "Contact" };
 
-export default function ContactPage({ params }: PageProps<"/crm/[id]">) {
+export default function ContactPage({ params, searchParams }: PageProps<"/crm/[id]">) {
   return (
     <>
       <Link href="/crm" className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
@@ -36,22 +39,24 @@ export default function ContactPage({ params }: PageProps<"/crm/[id]">) {
         CRM
       </Link>
       <Suspense fallback={<DetailSkeleton />}>
-        <ContactDetail params={params} />
+        <ContactDetail params={params} searchParams={searchParams} />
       </Suspense>
     </>
   );
 }
 
-async function ContactDetail({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  const [{ business }, detail, stages, contacts, projectOpts] = await Promise.all([
+async function ContactDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const [{ id }, sp] = await Promise.all([params, searchParams]);
+  const [{ business }, detail, stages, contacts, projectOpts, sales] = await Promise.all([
     requireBusiness(),
     getContactDetail(id),
     listPipelineStages(),
     contactOptions(),
     projectOptions(),
+    listSales(id).catch(() => null),
   ]);
   if (!detail) notFound();
+  const canSell = isAdminRole(business.role);
 
   const { contact, interactions, projects, tasks } = detail;
   const name = contactName(contact);
@@ -80,7 +85,7 @@ async function ContactDetail({ params }: { params: Promise<{ id: string }> }) {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <StageSelect contactId={contact.id} stageId={contact.stage_id} stages={stages} />
+          <StageSelect contactId={contact.id} stageId={contact.stage_id} stages={stages} canSell={canSell} />
           <EditContactButton contact={contact} stages={stages} />
           <ArchiveContactButton contactId={contact.id} archived={!!contact.archived_at} />
           <DeleteContactButton contactId={contact.id} name={name} />
@@ -175,6 +180,49 @@ async function ContactDetail({ params }: { params: Promise<{ id: string }> }) {
               </p>
             </CardContent>
           </Card>
+
+          {canSell && (
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between gap-2">
+                <CardTitle className="text-base">Sales</CardTitle>
+                <RecordSaleButton key={String(sp.sale)} contactId={contact.id} today={today} defaultOpen={sp.sale === "1"} label="Record" />
+              </CardHeader>
+              <CardContent>
+                {sales === null ? (
+                  <p className="text-sm text-muted-foreground">Sales are unavailable right now.</p>
+                ) : sales.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">Nothing sold to this contact yet. When they buy, record it here so it counts in Growth.</p>
+                ) : (
+                  <>
+                    <ul className="grid gap-3">
+                      {sales.map((s) => {
+                        const active = isActive(s, today);
+                        return (
+                          <li key={s.id} className="grid gap-0.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-sm font-medium">{s.description || SERVICE_LABEL[s.service]}</span>
+                              <SaleActions id={s.id} ended={!!s.ended_at} today={today} />
+                            </div>
+                            <p className="text-xs text-muted-foreground">
+                              {s.setup_amount > 0 && <>{formatMoney(s.setup_amount)} setup</>}
+                              {s.setup_amount > 0 && s.monthly_amount > 0 && " + "}
+                              {s.monthly_amount > 0 && <>{formatMoney(s.monthly_amount)}/month</>}
+                              {" · since "}
+                              {formatDate(s.started_at)}
+                              {s.ended_at ? ` · cancelled ${formatDate(s.ended_at)}` : active ? "" : " · not started"}
+                            </p>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">
+                      Paid so far: <span className="font-medium text-foreground">{formatMoney(salesTotals(sales, today).revenueToDate)}</span>
+                    </p>
+                  </>
+                )}
+              </CardContent>
+            </Card>
+          )}
 
           <Suspense fallback={<RecentEmailsSkeleton />}>
             <RecentEmails email={contact.email} name={contact.first_name || name} />

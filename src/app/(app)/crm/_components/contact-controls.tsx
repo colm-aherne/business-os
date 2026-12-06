@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { Archive, ArchiveRestore, CalendarClock, Loader2, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmAction } from "@/components/confirm-action";
@@ -21,7 +22,8 @@ import {
 import type { ActionResult } from "@/lib/actions/shared";
 import { INTERACTION_TYPES, INTERACTION_TYPE_LABEL, type PipelineStage } from "@/lib/domain";
 
-export function StageSelect({ contactId, stageId, stages }: { contactId: string; stageId: string | null; stages: PipelineStage[] }) {
+export function StageSelect({ contactId, stageId, stages, canSell = false }: { contactId: string; stageId: string | null; stages: PipelineStage[]; canSell?: boolean }) {
+  const router = useRouter();
   const [value, setValue] = useState(stageId ?? "");
   const [pending, start] = useTransition();
   return (
@@ -39,6 +41,11 @@ export function StageSelect({ contactId, stageId, stages }: { contactId: string;
             if (!r.ok) {
               setValue(previous);
               toast.error(r.message ?? "Couldn't change the stage.");
+            } else if (canSell && stages.find((s) => s.id === next)?.is_won) {
+              toast.success("Won! Record what they bought so it counts in Growth.", {
+                action: { label: "Record sale", onClick: () => router.push(`/crm/${contactId}?sale=1`) },
+                duration: 10000,
+              });
             } else toast.success("Stage updated");
           });
         }}
