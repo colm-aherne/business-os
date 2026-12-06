@@ -40,7 +40,7 @@ export type ReplyNeedingYou = {
 
 export type RepliesResult = { replies: ReplyNeedingYou[]; problems: string[] };
 
-async function outreachRows(token: string, sheet: string): Promise<OutreachRow[]> {
+export async function outreachRows(token: string, sheet: string): Promise<OutreachRow[]> {
   const range = encodeURIComponent(`Outreach!A2:T`);
   const res = await fetch(`${SHEETS}/${sheet}/values/${range}?valueRenderOption=FORMATTED_VALUE`, {
     headers: { Authorization: `Bearer ${token}` },

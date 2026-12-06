@@ -539,6 +539,26 @@ Links made on this computer point at the hosted site (`APP_PUBLIC_URL` in `.env.
   - removed by the owner, its account was deleted and its open session was refused at once;
   - the activity log recorded the invite, the join and the removal.
 
+## Phase 7: Growth (visitors, social, content experiments, sales)
+
+**Growth** (`/growth`, admins only) puts the whole funnel on one page for 7, 30 or 90 days. Each section loads on its own and says so when it can't, and a dash means "no data", never zero.
+
+- **Sales** (`sales` table): recorded from a contact in the CRM (**Record** on the contact, or the toast after moving them to a won stage) or from the Growth page. Each sale has a service (AI receptionist €99 + €99/month, ads management €199 setup + €299/month by default, or other), a setup fee, a monthly fee, a start date and, once cancelled, an end date. The contact's lead source is copied onto the sale, so sales group by channel. MRR counts active sales; revenue to date is setup fees plus each monthly charge made so far (`src/lib/sales.ts`).
+- **Leads by channel:** contacts added in the period, grouped by lead source (Website, Inbound email, Cold outreach, Social, Ads, Referral), with how many bought.
+- **Website (ringly.ie):** a cookieless counter. The site posts each page view to its own `/api/hit` Pages Function, which forwards it to `POST /api/growth/ingest` with the `x-growth-key` header. Only the path, referring host, utm_* tags, device type, country and whether the view started a visit are stored (`site_hits`): no IP, user agent, cookie or ID. Until that's deployed on the site, the section says the counter isn't live.
+- **Social:** one row per platform per day (`social_snapshots`: followers, reach, views, profile visits) and one per post (`social_posts`). Instagram syncs daily through Windsor.ai when `WINDSOR_API_KEY` is set (Vercel cron `/api/cron/growth` at 05:30 UTC, or **Sync now**). Facebook and TikTok are entered by hand (**Enter numbers**, **Add a post**) until they're connected in Windsor.ai. Anything else can post `{ "social": { "source": "import", "snapshots": [...], "posts": [...] } }` to the ingest route.
+- **Content experiments:** every post gets a content type (chat video, kinetic video, cards video, POV video, tip image, carousel… or a new one typed in). Syncs suggest one for images and carousels; a type a person picks is never overwritten. The table compares average views, reach, interactions and rate per type, with a note on whether there are enough posts to call a winner (5+ per type for a signal, 10+ for a fair comparison).
+- **Cold email:** emails first sent in the period from every connected account's Outreach tab (each thread counted once): sent → replied → interested → in the CRM (matched by email) → bought, by vertical, script and week.
+
+Environment variables (Vercel, marked Sensitive):
+
+- `GROWTH_INGEST_KEY`: 16+ random characters. The same value goes in the ringly.ie Cloudflare Pages project as a secret.
+- `CRON_SECRET`: 16+ random characters; Vercel sends it to the cron route.
+- `WINDSOR_API_KEY` (optional): from Windsor.ai, for the Instagram sync.
+- `GROWTH_BUSINESS_ID` (optional): which business the ingest and cron write to; not needed while there's one business.
+
+`npm run test:growth` checks the sums; `npm run test:db` checks the tables and their access rules.
+
 ## Next
 
 The rest of Phase 5: Google Calendar, n8n, specialised agents, and vector search once embeddings are on. Generate typed Supabase types once the project is linked:

@@ -10,6 +10,7 @@ import {
   Send,
   Settings,
   Sparkles,
+  TrendingUp,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -25,7 +26,7 @@ export type NavItem = {
   adminOnly?: boolean;
 };
 
-type Route = "/" | "/assistant" | "/crm" | "/website-leads" | "/inbox-leads" | "/outreach" | "/socials" | "/projects" | "/knowledge" | "/analytics" | "/applications" | "/settings";
+type Route = "/" | "/growth" | "/assistant" | "/crm" | "/website-leads" | "/inbox-leads" | "/outreach" | "/socials" | "/projects" | "/knowledge" | "/analytics" | "/applications" | "/settings";
 
 /** Information architecture from PRD section 4. */
 export const primaryNav: NavItem[] = [
@@ -35,6 +36,14 @@ export const primaryNav: NavItem[] = [
     description: "Business status, key metrics, priorities and recent activity.",
     icon: LayoutDashboard,
     keywords: ["dashboard", "home", "briefing", "metrics"],
+  },
+  {
+    href: "/growth",
+    label: "Growth",
+    description: "Website visitors, social followers and content experiments, cold email, leads by channel and sales (MRR, revenue).",
+    icon: TrendingUp,
+    keywords: ["visitors", "website", "traffic", "social", "followers", "instagram", "tiktok", "sales", "revenue", "mrr", "funnel", "content", "experiments", "marketing"],
+    adminOnly: true,
   },
   {
     href: "/assistant",
