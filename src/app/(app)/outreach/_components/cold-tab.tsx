@@ -244,7 +244,7 @@ function Stat({ label, value, sub, tone }: { label: string; value: string; sub: 
 function SenderRow({ s, change }: { s: ColdSenderView; change: (path: string, body: unknown, ok?: string) => Promise<void> }) {
   const [cap, setCap] = useState(String(s.dailyCap));
   const [name, setName] = useState(s.displayName);
-  const [testTo, setTestTo] = useState("info@ringly.ie");
+  const [testTo, setTestTo] = useState("");
   const [testing, setTesting] = useState(false);
   const { api } = useOutreach();
   const ready = s.connected && s.canSend;
@@ -307,11 +307,11 @@ function SenderRow({ s, change }: { s: ColdSenderView; change: (path: string, bo
         >
           <p className="basis-full">
             {s.totals.sent === 0 ? <strong className="text-foreground">Do this before switching it on: </strong> : null}
-            send the first email and its follow-up to an address of yours, to check Zoho lets this mailbox send and that the emails land in the inbox, not spam.
+            send the first email and its follow-up to one of your own addresses outside ringly.ie (e.g. your Gmail), to check Zoho lets this mailbox send and that the emails land in the inbox, not spam.
           </p>
           <label className="grid gap-1">
             Send a test to
-            <Input type="email" value={testTo} onChange={(e) => setTestTo(e.target.value)} className="h-8 w-56" required />
+            <Input type="email" value={testTo} onChange={(e) => setTestTo(e.target.value)} className="h-8 w-56" placeholder="your Gmail address" required />
           </label>
           <Button type="submit" size="sm" variant="outline" className="h-8" disabled={testing}>
             {testing ? <Loader2 className="animate-spin" aria-hidden /> : <Send aria-hidden />}
@@ -390,7 +390,7 @@ function AddSenderSteps() {
         </li>
         <li>Click <strong>Connect a Zoho sender</strong> above and allow everything on Zoho&apos;s screen.</li>
         <li>
-          It arrives switched off. Press <strong>Send a test</strong> on it and check both test emails arrive (and not in spam). Then switch it on, and it
+          It arrives switched off. Press <strong>Send a test</strong> on it with your Gmail address (not a ringly.ie one) and check both test emails arrive, and not in spam. Then switch it on, and it
           starts at 5 emails a day.
         </li>
       </ol>
