@@ -25,7 +25,8 @@ Most of these numbers come from cold email tool vendors with something to sell. 
 - **Colm chose @ringly.ie Zoho mailboxes (free plan).**
   - Risk: bounces and spam reports land on ringly.ie itself, so they affect every ringly.ie mailbox and the website form.
   - Zoho's limits page also says bulk sending isn't allowed on its plans.
-  - The free plan allows 5 users. 3 are used (colm.aherne@, joey.sharkey@, info@), so there is room for 2 more.
+  - The free plan allows 5 users, and all 5 are taken (colm.aherne@, donnacha.howard@, joey.sharkey@, kieran.dineen@, info@). A new sender needs a paid plan, or an existing mailbox connected as the sender.
+  - DKIM was not set up on ringly.ie (checked 7 Dec). A key with selector `zmail` was generated in Zoho; it works once the TXT record `zmail._domainkey` is added in Cloudflare and verified in Zoho Mail Admin. SPF and DMARC (`p=none`) were already in place.
 - **What the sender does to limit the risk:**
   - Warm-up: 5 a day in week 1, 10 in week 2, 15 in week 3, then the mailbox's own limit. The default is 20 and the hard cap is 40.
   - At least 12 minutes between emails from one mailbox, weekdays 09:30 to 16:30 only.
