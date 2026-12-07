@@ -13,6 +13,7 @@
  *                                 every 5 minutes, carries them out and writes the result back.
  *   "Ringly Automations"          this script reports each automation's state and last run for its account.
  * Only the actions below can be requested, and only for the automations below.
+ * Each account has its own switches, even when several accounts share one script project (see autoKey_).
  *
  * automationsInstall()   run once (again after editing this file). Keeps what was on: an automation whose trigger
  *                        wasn't installed before starts off.
@@ -21,7 +22,7 @@
  * automationsUninstall() puts the original triggers back and removes this file's.
  */
 
-const AUTO_VERSION = 2;
+const AUTO_VERSION = 3;   // 3: each account has its own on/off switch and last run, even in a shared script project
 const AUTO_STATE_TAB = 'Ringly Automations';
 const AUTO_REQUESTS_TAB = 'Ringly Automation Requests';
 const AUTO_STATE_HEAD = ['account', 'automation', 'available', 'on', 'scheduled', 'last_run', 'last_ok', 'last_summary', 'last_error', 'heartbeat', 'version'];
@@ -123,8 +124,42 @@ function autoAvailable_(id) {
   if (AUTO_OWN_[id]) return AUTO_OWN_[id].needs.every(function (f) { return !!autoFn_(f); });
   return !!(AUTOMATIONS_[id] && autoFn_(AUTOMATIONS_[id].run));
 }
-function autoOn_(id) { return AUTO_OWN_[id] ? AUTO_OWN_[id].isOn() : autoProps_().getProperty('auto-off-' + id) !== '1'; }
+function autoOn_(id) { return AUTO_OWN_[id] ? AUTO_OWN_[id].isOn() : !autoIsOff_(id); }
 function autoAllIds_() { return Object.keys(AUTOMATIONS_).concat(Object.keys(AUTO_OWN_)); }
+
+/* Each account keeps its own switch and last run. Several accounts can share one script project (colm.aherne.ringly and
+ * Joey's three do), and script properties are shared across the project, so the keys carry the account's address:
+ *   auto-off-<id>-<account>    '1' off, '0' on
+ *   auto-last-<id>-<account>   the last run
+ * Up to version 2 the keys had no address ('auto-off-<id>', 'auto-last-<id>'), so turning something off for one account
+ * turned it off for every account in the project. An account with no switch of its own yet starts from that old shared
+ * switch: it's copied once and never deleted, because the other accounts may not have copied it yet. The old shared
+ * last run isn't used, since it could be another account's. */
+function autoKey_(kind, id) {
+  const me = autoMe_();
+  return me ? 'auto-' + kind + '-' + id + '-' + me : '';
+}
+function autoIsOff_(id) {
+  const p = autoProps_(), key = autoKey_('off', id);
+  const mine = key ? p.getProperty(key) : null;
+  if (mine !== null) return mine === '1';
+  const shared = p.getProperty('auto-off-' + id) === '1';
+  if (key) p.setProperty(key, shared ? '1' : '0');
+  return shared;
+}
+function autoSetOff_(id, off) {
+  const key = autoKey_('off', id);
+  if (!key) throw new Error("Can't tell which account this is, so the switch wasn't changed.");
+  autoProps_().setProperty(key, off ? '1' : '0'); // '0' rather than deleting, so the old shared switch isn't read again
+}
+function autoLast_(id) {
+  const key = autoKey_('last', id);
+  try { return (key && JSON.parse(autoProps_().getProperty(key) || 'null')) || null; } catch (e) { return null; }
+}
+function autoSetLast_(id, last) {
+  const key = autoKey_('last', id);
+  if (key) autoProps_().setProperty(key, JSON.stringify(last));
+}
 
 /** Runs one automation if it's on, and records the result. The sender's ride-along jobs run even when it's off. */
 function autoRun_(id) {
@@ -135,7 +170,7 @@ function autoRun_(id) {
   const fn = autoFn_(AUTOMATIONS_[id].run);
   if (!fn) return { ok: false, output: '', error: "This account's copy of the script doesn't have it." };
   const r = autoCapture_(fn);
-  autoProps_().setProperty('auto-last-' + id, JSON.stringify({ at: autoNow_(), ok: r.ok, summary: autoSummary_(r.output), error: r.error || '' }));
+  autoSetLast_(id, { at: autoNow_(), ok: r.ok, summary: autoSummary_(r.output), error: r.error || '' });
   return r;
 }
 
@@ -196,8 +231,7 @@ function autoAction_(id, action) {
   if (own) return autoOwnAction_(own, action);
 
   if (action === 'enable' || action === 'disable') {
-    if (action === 'enable') autoProps_().deleteProperty('auto-off-' + id);
-    else autoProps_().setProperty('auto-off-' + id, '1');
+    autoSetOff_(id, action === 'disable');
     autoEnsureTrigger_(id);
     return { ok: true, output: action === 'enable' ? 'Turned on.' : 'Turned off.' };
   }
@@ -299,7 +333,7 @@ function autoWriteState_(ss, me) {
   const keys = (n > 1 ? sh.getRange(2, 1, n - 1, 2).getValues() : []).map(function (r) { return String(r[0]).trim().toLowerCase() + '|' + String(r[1]).trim(); });
   autoAllIds_().forEach(function (id) {
     const own = AUTO_OWN_[id];
-    const last = own ? (autoAvailable_(id) ? own.last() : {}) : JSON.parse(autoProps_().getProperty('auto-last-' + id) || 'null') || {};
+    const last = own ? (autoAvailable_(id) ? own.last() : {}) : autoLast_(id) || {};
     const scheduled = own ? own.scheduled(handlers) : handlers.indexOf(AUTO_WRAPPER_[id]) !== -1;
     const twice = !own && AUTOMATIONS_[id].handlers.some(function (h) { return handlers.indexOf(h) !== -1; });
     const note = twice ? 'An old trigger for this is also installed, so it may run twice. Run automationsInstall again.' : (last.error || '');
@@ -333,7 +367,7 @@ function automationsInstall() {
   if (!p.getProperty('auto-installed')) {
     ids.forEach(function (id) {
       const wasOn = AUTOMATIONS_[id].handlers.some(function (h) { return handlers.indexOf(h) !== -1; });
-      if (wasOn) p.deleteProperty('auto-off-' + id); else p.setProperty('auto-off-' + id, '1');
+      autoSetOff_(id, !wasOn);
     });
   }
   const ours = Object.keys(AUTO_WRAPPER_).map(function (id) { return AUTO_WRAPPER_[id]; }).concat(['automationControlTick']);
@@ -353,7 +387,7 @@ function automationsStatus() {
   const lines = autoAllIds_().map(function (id) {
     if (!autoAvailable_(id)) return id + ': not in this copy';
     const own = AUTO_OWN_[id], o = own && own.last();
-    const last = own ? (o.at ? o : null) : JSON.parse(autoProps_().getProperty('auto-last-' + id) || 'null');
+    const last = own ? (o.at ? o : null) : autoLast_(id);
     return id + ': ' + (autoOn_(id) ? 'on' : 'off') + (last ? ', last ran ' + last.at + (last.ok ? '' : ' (failed: ' + last.error + ')') : ', not run yet');
   });
   console.log('Ringly automations for ' + autoMe_() + ' (controlled from Business OS):\n' + lines.join('\n'));
