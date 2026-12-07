@@ -109,6 +109,16 @@ export function describeActivity(a: ActivityEntry): { text: string; href: string
       return { text: `Connected ${String(m.account ?? "an outreach account")}`, href: "/outreach?tab=accounts" };
     case "outreach.account_disconnected":
       return { text: `Disconnected ${String(m.account ?? "an outreach account")}`, href: "/outreach?tab=accounts" };
+    case "outreach.cold_sender_changed":
+      return {
+        text:
+          m.sendingOn === true
+            ? `Switched on cold email from ${String(m.account ?? "a Zoho sender")}`
+            : m.sendingOn === false
+              ? `Switched off cold email from ${String(m.account ?? "a Zoho sender")}`
+              : `Changed the Zoho sender ${String(m.account ?? "")}`,
+        href: "/outreach?tab=accounts",
+      };
     case "outreach.settings_saved":
       return { text: "Saved outreach settings", href: "/outreach?tab=settings" };
     case "outreach.script_saved":

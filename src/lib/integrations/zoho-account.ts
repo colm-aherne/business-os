@@ -30,6 +30,8 @@ export type ZohoMailbox = {
   accountId: string;
   inboxFolderId: string;
   accountsServer: string;
+  /** Connected with the send permission (as a cold email sender). */
+  canSend: boolean;
 };
 
 type Row = {
@@ -38,7 +40,7 @@ type Row = {
   connection_status: ZohoStatus;
   connected_at: string | null;
   last_error: string | null;
-  configuration: { email?: string; accountId?: string; inboxFolderId?: string; accountsServer?: string };
+  configuration: { email?: string; accountId?: string; inboxFolderId?: string; accountsServer?: string; canSend?: boolean };
 };
 
 const toMailbox = (r: Row): ZohoMailbox => ({
@@ -50,6 +52,7 @@ const toMailbox = (r: Row): ZohoMailbox => ({
   accountId: r.configuration?.accountId ?? "",
   inboxFolderId: r.configuration?.inboxFolderId ?? "",
   accountsServer: r.configuration?.accountsServer ?? "https://accounts.zoho.eu",
+  canSend: r.configuration?.canSend === true,
 });
 
 /** Every Zoho mailbox this business has ever connected (disconnected ones too, so they can be reconnected). */
@@ -73,7 +76,7 @@ export const zohoRedirectUri = () => `${getSiteUrl()}/api/integrations/zoho/call
 export async function saveZohoMailbox(
   supabase: SupabaseClient,
   businessId: string,
-  m: { email: string; accountId: string; inboxFolderId: string; accountsServer: string; scopes: string[] },
+  m: { email: string; accountId: string; inboxFolderId: string; accountsServer: string; scopes: string[]; canSend?: boolean },
   refreshToken: string,
 ) {
   const email = m.email.toLowerCase();
@@ -85,7 +88,7 @@ export async function saveZohoMailbox(
         provider: `${ZOHO_PROVIDER_PREFIX}${email}`,
         connection_status: "connected",
         scopes: m.scopes,
-        configuration: { email, accountId: m.accountId, inboxFolderId: m.inboxFolderId, accountsServer: m.accountsServer },
+        configuration: { email, accountId: m.accountId, inboxFolderId: m.inboxFolderId, accountsServer: m.accountsServer, canSend: m.canSend === true },
         connected_at: new Date().toISOString(),
         last_error: null,
       },
@@ -169,6 +172,11 @@ async function accessToken(supabase: SupabaseClient, businessId: string, m: Zoho
     }
     throw e;
   }
+}
+
+/** One mailbox's access token, for the cold email sender (zoho-send.ts), which needs more than the read client. */
+export function zohoTokenFor(supabase: SupabaseClient, businessId: string, m: ZohoMailbox) {
+  return { token: () => accessToken(supabase, businessId, m), invalidate: () => tokens.delete(m.integrationId) };
 }
 
 /** A read-only Zoho Mail client for one mailbox that keeps its connection status honest. */

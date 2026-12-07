@@ -4,8 +4,8 @@ import { ownerModeOn } from "@/lib/auth/owner-mode";
 import { isSupabaseConfigured, supabasePublishableKey, supabaseUrl } from "@/lib/env";
 
 // /auth/accept: a team member's setup link, which signs them in itself (also on this computer in owner mode).
-// /api/growth/ingest and /api/cron/growth check their own shared secrets (src/lib/growth-server.ts).
-const PUBLIC_PATHS = ["/login", "/auth/callback", "/auth/owner", "/auth/accept", "/api/growth/ingest", "/api/cron/growth"];
+// /api/growth/ingest, /api/cron/growth and /api/cron/cold-email check their own shared secrets (src/lib/growth-server.ts).
+const PUBLIC_PATHS = ["/login", "/auth/callback", "/auth/owner", "/auth/accept", "/api/growth/ingest", "/api/cron/growth", "/api/cron/cold-email"];
 
 function isPublic(pathname: string) {
   return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));

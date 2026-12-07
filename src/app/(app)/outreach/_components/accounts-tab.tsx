@@ -1,6 +1,7 @@
 "use client";
 
-import { CheckCircle2, CircleAlert, Link2, Loader2, Unplug } from "lucide-react";
+import Link from "next/link";
+import { CheckCircle2, CircleAlert, Link2, Loader2, Mail, Unplug } from "lucide-react";
 import { useState } from "react";
 import { ConfirmAction } from "@/components/confirm-action";
 import { Button } from "@/components/ui/button";
@@ -58,10 +59,36 @@ export function AccountsTab() {
         </Card>
       )}
 
+      <Card className="border-primary/30">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
+          <div>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Mail className="size-4" aria-hidden />
+              Zoho senders (ringly.ie)
+            </CardTitle>
+            <CardDescription className="mt-1">New @ringly.ie mailboxes that Ringly Manager sends from itself, with warm-up and follow-ups.</CardDescription>
+          </div>
+          <div className="flex gap-2">
+            <Button asChild size="sm" variant="outline">
+              <Link href="/outreach?tab=zoho">Open Zoho sending</Link>
+            </Button>
+            <Button asChild size="sm">
+              <a href="/api/integrations/zoho/connect?purpose=send">
+                <Link2 aria-hidden />
+                Connect a Zoho sender
+              </a>
+            </Button>
+          </div>
+        </CardHeader>
+      </Card>
+
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Sending accounts</CardTitle>
-          <CardDescription>Sign in with the account named on each row when Google asks.</CardDescription>
+          <CardTitle className="text-base">Gmail accounts (Apps Script)</CardTitle>
+          <CardDescription>
+            Ringly Manager reads these. Each one&apos;s own Apps Script copy drafts and sends; switch that on or off in Setup → Automations. Sign in with the account
+            named on each row when Google asks.
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <ul className="divide-y rounded-lg border">

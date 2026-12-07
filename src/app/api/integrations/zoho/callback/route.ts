@@ -15,12 +15,14 @@ import {
 } from "@/lib/integrations/zoho";
 import { forgetInboxLists } from "@/lib/data/inbox-leads";
 import { saveZohoMailbox, zohoRedirectUri } from "@/lib/integrations/zoho-account";
+import { ZOHO_SEND_SCOPES } from "@/lib/integrations/zoho-send";
 import { createClient } from "@/lib/supabase/server";
 
 const OAUTH_COOKIE = "bos_zoho_oauth";
 
-const back = (req: NextRequest, msg: string) => {
-  const url = new URL("/inbox", req.nextUrl.origin);
+const back = (req: NextRequest, msg: string, send = false) => {
+  const url = new URL(send ? "/outreach" : "/inbox", req.nextUrl.origin);
+  if (send) url.searchParams.set("tab", "accounts");
   url.searchParams.set("msg", msg);
   const res = NextResponse.redirect(url);
   res.cookies.delete({ name: OAUTH_COOKIE, path: "/api/integrations/zoho" });
@@ -37,32 +39,34 @@ export async function GET(req: NextRequest) {
   if (!business) return NextResponse.redirect(new URL("/onboarding", req.nextUrl.origin));
   if (!isAdminRole(business.role)) return NextResponse.redirect(new URL("/?denied=1", req.nextUrl.origin));
 
-  let st: { n: string; exp: number } | null = null;
+  let st: { n: string; exp: number; send?: boolean } | null = null;
   try {
     st = JSON.parse(req.cookies.get(OAUTH_COOKIE)?.value ?? "null");
   } catch {
     st = null;
   }
   const params = req.nextUrl.searchParams;
-  if (params.get("error")) return back(req, "Zoho sign-in was cancelled. Nothing was connected.");
-  if (!st?.n || Date.now() > st.exp || !same(st.n, String(params.get("state") ?? ""))) return back(req, "That connection link expired. Try again.");
+  const send = st?.send === true;
+  const scopes: readonly string[] = send ? ZOHO_SEND_SCOPES : ZOHO_SCOPES;
+  if (params.get("error")) return back(req, "Zoho sign-in was cancelled. Nothing was connected.", send);
+  if (!st?.n || Date.now() > st.exp || !same(st.n, String(params.get("state") ?? ""))) return back(req, "That connection link expired. Try again.", send);
   const code = params.get("code");
-  if (!code) return back(req, "Zoho didn't send a code. Try again.");
+  if (!code) return back(req, "Zoho didn't send a code. Try again.", send);
   // An account in another Zoho data centre names its own accounts server; only Zoho's are accepted.
   const accountsServer = params.get("accounts-server") ? zohoAccountsServer(params.get("accounts-server")) : ZOHO_DEFAULT_ACCOUNTS;
-  if (!accountsServer) return back(req, "Zoho sent the sign-in back from an address Ringly Manager doesn't trust. Nothing was connected.");
+  if (!accountsServer) return back(req, "Zoho sent the sign-in back from an address Ringly Manager doesn't trust. Nothing was connected.", send);
 
   let tokens;
   try {
     tokens = await exchangeZohoCode(accountsServer, code, zohoRedirectUri());
   } catch (e) {
-    return back(req, e instanceof ZohoError ? e.message : "Zoho couldn't be reached. Try again.");
+    return back(req, e instanceof ZohoError ? e.message : "Zoho couldn't be reached. Try again.", send);
   }
   const granted = String(tokens.scope ?? "").split(/[\s,]+/);
-  if (tokens.scope && ZOHO_SCOPES.some((s) => !granted.includes(s))) {
-    return back(req, "Tick the box on Zoho's permission screen, then connect again. Nothing was connected.");
+  if (tokens.scope && scopes.some((s) => !granted.includes(s))) {
+    return back(req, "Tick the box on Zoho's permission screen, then connect again. Nothing was connected.", send);
   }
-  if (!tokens.refresh_token) return back(req, "Zoho didn't give a lasting key. Try connecting again.");
+  if (!tokens.refresh_token) return back(req, "Zoho didn't give a lasting key. Try connecting again.", send);
 
   // Find which mailbox signed in, and its Inbox folder.
   const mail = zohoMail({ mailHost: zohoMailHost(accountsServer), token: async () => tokens.access_token, invalidate: () => undefined });
@@ -76,17 +80,24 @@ export async function GET(req: NextRequest) {
     mailbox = { email: account.email, accountId: account.accountId, inboxFolderId: inbox.folderId };
   } catch (e) {
     await revokeZohoToken(accountsServer, tokens.refresh_token);
-    return back(req, e instanceof ZohoError ? e.message : "Couldn't read the mailbox from Zoho. Nothing was connected.");
+    return back(req, e instanceof ZohoError ? e.message : "Couldn't read the mailbox from Zoho. Nothing was connected.", send);
   }
 
   const supabase = await createClient();
   try {
-    await saveZohoMailbox(supabase, business.id, { ...mailbox, accountsServer, scopes: [...ZOHO_SCOPES] }, tokens.refresh_token);
+    await saveZohoMailbox(supabase, business.id, { ...mailbox, accountsServer, scopes: [...scopes], canSend: send }, tokens.refresh_token);
+    if (send) {
+      // A new sender starts switched off, warming up from today. Reconnecting an existing one keeps its settings.
+      const { error } = await supabase
+        .from("cold_senders")
+        .upsert({ business_id: business.id, email: mailbox.email }, { onConflict: "business_id,email", ignoreDuplicates: true });
+      if (error) throw new Error(error.message);
+    }
   } catch (e) {
     console.error("[zoho] connect failed", (e as Error).message);
-    return back(req, "The mailbox couldn't be saved. Nothing was connected.");
+    return back(req, "The mailbox couldn't be saved. Nothing was connected.", send);
   }
   forgetInboxLists();
   await logActivity(supabase, { businessId: business.id, actorType: "user", actorId: user.id, action: "zoho.connected", metadata: { account: mailbox.email } });
-  return back(req, `${mailbox.email} is connected.`);
+  return back(req, send ? `${mailbox.email} is connected as a sender. It starts switched off: turn it on below.` : `${mailbox.email} is connected.`, send);
 }

@@ -44,12 +44,12 @@ export class ZohoError extends Error {
 
 // OAuth ----------------------------------------------------------------------------------------
 
-export function zohoAuthUrl(redirectUri: string, state: string): string {
+export function zohoAuthUrl(redirectUri: string, state: string, scopes: readonly string[] = ZOHO_SCOPES): string {
   const p = new URLSearchParams({
     client_id: process.env.ZOHO_CLIENT_ID?.trim() ?? "",
     response_type: "code",
     redirect_uri: redirectUri,
-    scope: ZOHO_SCOPES.join(","),
+    scope: scopes.join(","),
     access_type: "offline",
     // Always ask, so Zoho always hands back a refresh token (it only does on a consent).
     prompt: "consent",

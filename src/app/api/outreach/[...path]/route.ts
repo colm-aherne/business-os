@@ -17,6 +17,7 @@ import {
   team,
 } from "@/lib/ringly/core";
 import { loadAutomations, requestAutomation } from "@/lib/ringly/automations";
+import { coldOverview, coldTestSend, removeColdSender, stopColdLead, updateColdSender } from "@/lib/ringly/cold-sender";
 import { MAIN_SENDER } from "@/lib/ringly/config";
 import { loadSocial, skipSocialPost } from "@/lib/ringly/social";
 import type { SocialData } from "@/lib/ringly/social-types";
@@ -40,9 +41,14 @@ import { adminConfigured } from "@/lib/supabase/admin";
  *   POST automations/request {account, automation, action}
  *                               ask one account's script to turn an automation on or off, dry-run it or run it now
  *   GET  automations/script     download apps-script/Automations.gs
+ *   GET  cold                   the Zoho cold email senders, today's numbers, free leads, results by offer and step
+ *   POST cold/sender {email, sendingOn?, dailyCap?, displayName?}   switch a Zoho sender on or off, or change its limit or name
+ *   POST cold/remove {email}    take a Zoho mailbox off the sender list (it stays in the Inbox)
+ *   POST cold/stop {email}      stop one lead's follow-ups
+ *   POST cold/test {email, to}  send the first email and step 2 to your own address (checks Zoho sending works)
  *   GET  social                 the social autopilot's queue (last 3 days and ahead) and its on/off state
  *   POST social/skip {id, skip} skip a planned social post, or bring it back (skip: false)
- * Nothing here sends email or posts anything. A "run now" request is carried out by the account's own Apps Script, on its own schedule.
+ * Nothing here sends email or posts anything (the Zoho sender sends from its own cron, /api/cron/cold-email). A "run now" request is carried out by the account's own Apps Script, on its own schedule.
  */
 
 const senderFrom = (v: unknown) => {
@@ -137,6 +143,33 @@ async function handle(req: NextRequest, ctx: RouteContext<"/api/outreach/[...pat
           "cache-control": "no-store",
         },
       });
+    }
+    if (name === "cold" && !post) return json(await coldOverview(supabase, business.id));
+    if (name === "cold/sender" && post) {
+      await updateColdSender(supabase, business.id, String(body.email ?? ""), {
+        sendingOn: body.sendingOn,
+        dailyCap: body.dailyCap,
+        displayName: body.displayName,
+      });
+      await logActivity(supabase, {
+        businessId: business.id,
+        actorType: "user",
+        actorId: user.id,
+        action: "outreach.cold_sender_changed",
+        metadata: { account: body.email, sendingOn: body.sendingOn ?? null, dailyCap: body.dailyCap ?? null },
+      });
+      return json(await coldOverview(supabase, business.id));
+    }
+    if (name === "cold/remove" && post) {
+      await removeColdSender(supabase, business.id, String(body.email ?? ""));
+      return json(await coldOverview(supabase, business.id));
+    }
+    if (name === "cold/test" && post) {
+      return json({ ok: true, message: await coldTestSend(supabase, business.id, String(body.email ?? ""), String(body.to ?? "")) });
+    }
+    if (name === "cold/stop" && post) {
+      await stopColdLead(supabase, business.id, String(body.email ?? ""));
+      return json({ ok: true });
     }
     if (name === "social" && !post) {
       const connected = (await listConnections(supabase, business.id)).filter((a) => a.connected).map((a) => a.email);

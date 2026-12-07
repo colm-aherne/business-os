@@ -18,6 +18,7 @@ import { nextStep, short } from "@/lib/ringly/view";
 import { AccountsTab } from "./accounts-tab";
 import { AutomationsTab } from "./automations-tab";
 import { ChatDrawer } from "./chat-drawer";
+import { ColdTab } from "./cold-tab";
 import { LeadsTab, QueueTab } from "./leads-queue-tabs";
 import { RepliesTab } from "./replies-tab";
 import { ScriptsTab, StatsTab } from "./scripts-stats-tabs";
@@ -29,6 +30,7 @@ import { SyncDot } from "./ui";
 /** The daily tabs, always on show. */
 const MAIN_TABS = [
   ["today", "Today"],
+  ["zoho", "Zoho sending"],
   ["replies", "Replies"],
   ["leads", "Leads"],
   ["queue", "Send queue"],
@@ -39,7 +41,7 @@ const SETUP_TABS = [
   ["scripts", "Scripts", "Edit the email templates"],
   ["settings", "Settings", "Send times, follow-ups, daily limit"],
   ["automations", "Automations", "Lead finder, sender, auto-reply on/off"],
-  ["accounts", "Accounts", "Connect the sending Gmail accounts"],
+  ["accounts", "Accounts", "Connect the Gmail accounts and Zoho senders"],
 ] as const;
 const TABS = [...MAIN_TABS, ...SETUP_TABS.map(([id, label]) => [id, label] as const)];
 type TabId = (typeof TABS)[number][0];
@@ -231,6 +233,8 @@ function OutreachShell() {
         </div>
       ) : tab === "automations" ? (
         <AutomationsTab />
+      ) : tab === "zoho" ? (
+        <ColdTab />
       ) : !s.data ? (
         <div className="grid gap-3" aria-busy="true">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
