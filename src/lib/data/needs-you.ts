@@ -1,4 +1,5 @@
 import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { isAdminRole, requireBusiness } from "@/lib/auth/dal";
 import { contactName, type Contact } from "@/lib/domain";
 import { todayIn } from "@/lib/format";
@@ -46,10 +47,16 @@ export type NeedsYou = {
   full: boolean;
 };
 
-export async function getNeedsYou(): Promise<NeedsYou> {
-  const { business } = await requireBusiness();
-  const supabase = await createClient();
-  const full = isAdminRole(business.role);
+/**
+ * `ctx` is for a server job with no signed-in person (the morning Find work): it reads everything, as the owner would,
+ * with the service-role client.
+ */
+export async function getNeedsYou(ctx?: { supabase: SupabaseClient; business: { id: string; timezone: string } }): Promise<NeedsYou> {
+  const signedIn = ctx ? null : (await requireBusiness()).business;
+  const business = ctx?.business ?? signedIn!;
+  const supabase = ctx?.supabase ?? (await createClient());
+  const full = signedIn ? isAdminRole(signedIn.role) : true;
+  const job = ctx ? { supabase: ctx.supabase, businessId: ctx.business.id } : undefined;
   const problems: string[] = [];
   const items: NeedsYouItem[] = [];
   const today = todayIn(business.timezone);
@@ -63,8 +70,8 @@ export async function getNeedsYou(): Promise<NeedsYou> {
       .lte("next_follow_up_at", `${today}T23:59:59Z`)
       .order("next_follow_up_at")
       .limit(50),
-    full ? loadWebsiteLeads() : null,
-    full ? loadInboxLeads() : null,
+    full ? loadWebsiteLeads(job) : null,
+    full ? loadInboxLeads(job) : null,
     full
       ? repliesNeedingYou(supabase, business.id).catch((e) => {
           console.error("[needs-you] outreach:", (e as Error).message);

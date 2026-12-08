@@ -75,11 +75,11 @@ export function forgetInboxLists() {
   recent.clear();
 }
 
-/** Inbox leads from every connected Zoho mailbox. Owner and admins only. */
-export async function loadInboxLeads(): Promise<InboxLeadsResult> {
-  const { business } = await requireAdmin();
+/** Inbox leads from every connected Zoho mailbox. Owner and admins only, or a server job with `ctx`. */
+export async function loadInboxLeads(ctx?: { supabase: SupabaseClient; businessId: string }): Promise<InboxLeadsResult> {
+  const business = ctx ? { id: ctx.businessId } : (await requireAdmin()).business;
   if (!zohoConfigured()) return { state: "not_configured" };
-  const supabase = await createClient();
+  const supabase = ctx?.supabase ?? (await createClient());
 
   let mailboxes: ZohoMailbox[];
   try {
