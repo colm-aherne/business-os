@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Check, ChevronDown, Copy, Loader2, Mail, Pencil, Power, Sparkles, Trash2, UserPlus } from "lucide-react";
+import { Check, ChevronDown, Copy, Mail, Pencil, Plus, Power, Trash2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { DueDate, PriorityBadge } from "@/components/badges";
 import { ConfirmAction } from "@/components/confirm-action";
@@ -13,37 +13,80 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { ActionResult } from "@/lib/actions/shared";
-import { assignTask, completeTeamTask, findWork, removeEmployee, saveEmployee, setEmployeeActive } from "@/lib/actions/team-tasks";
+import { addTeamTask, assignTask, completeTeamTask, removeEmployee, saveEmployee, setEmployeeActive } from "@/lib/actions/team-tasks";
 import type { TeamTask } from "@/lib/data/team-tasks";
+import { PRIORITIES, PRIORITY_LABEL } from "@/lib/domain";
 import type { Employee } from "@/lib/team-tasks";
 import { cn } from "@/lib/utils";
 
-export type PersonView = { employee: Employee | null; tasks: TeamTask[]; doneThisWeek: number; share: string };
+export type PersonView = { employee: Employee; tasks: TeamTask[]; doneThisWeek: number; share: string };
 
 function report(r: ActionResult<unknown>) {
   if (r.ok) toast.success(r.message ?? "Done");
   else toast.error(r.message ?? "That didn't work.");
 }
 
-export function FindWorkButton() {
-  const [pending, start] = useTransition();
+export function AddWorkButton({ people, personId, label }: { people: { id: string; name: string }[]; personId?: string; label?: string }) {
   return (
-    <Button
-      disabled={pending}
-      onClick={() =>
-        start(async () => {
-          const r = await findWork();
-          report(r);
-          if (r.ok && r.data) {
-            if (r.data.aiNote) toast.info(r.data.aiNote);
-            for (const p of r.data.problems.slice(0, 3)) toast.warning(p);
-          }
-        })
+    <FormDialog
+      trigger={
+        personId ? (
+          <Button variant="ghost" size="icon-sm" aria-label={label ?? "Add work"} title={label ?? "Add work"}>
+            <Plus aria-hidden />
+          </Button>
+        ) : (
+          <Button disabled={people.length === 0}>
+            <Plus aria-hidden />
+            {label ?? "Add work"}
+          </Button>
+        )
       }
+      title="Add work"
+      description="Write what needs doing and pick who does it. It also shows on the Tasks page."
+      action={addTeamTask}
+      submitLabel="Add"
     >
-      {pending ? <Loader2 className="animate-spin" aria-hidden /> : <Sparkles aria-hidden />}
-      {pending ? "Finding work…" : "Find work"}
-    </Button>
+      {(state) => (
+        <>
+          <FormField id="work-title" label="What needs doing" error={errorFor(state, "title")}>
+            {(p) => <Input {...p} name="title" placeholder="Ring Meares Dental about the demo" autoComplete="off" required />}
+          </FormField>
+          <FormField id="work-who" label="Who does it" error={errorFor(state, "assignee_id")}>
+            {(p) => (
+              <NativeSelect {...p} name="assignee_id" defaultValue={personId ?? ""} required>
+                <option value="" disabled>
+                  Pick someone
+                </option>
+                {people.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </NativeSelect>
+            )}
+          </FormField>
+          <FormField id="work-details" label="Details" error={errorFor(state, "description")} hint="Optional. Phone numbers, emails, what to say.">
+            {(p) => <Textarea {...p} name="description" rows={3} />}
+          </FormField>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormField id="work-priority" label="Priority" error={errorFor(state, "priority")}>
+              {(p) => (
+                <NativeSelect {...p} name="priority" defaultValue="medium">
+                  {PRIORITIES.map((v) => (
+                    <option key={v} value={v}>
+                      {PRIORITY_LABEL[v]}
+                    </option>
+                  ))}
+                </NativeSelect>
+              )}
+            </FormField>
+            <FormField id="work-due" label="Due date" error={errorFor(state, "due_date")}>
+              {(p) => <Input {...p} name="due_date" type="date" />}
+            </FormField>
+          </div>
+        </>
+      )}
+    </FormDialog>
   );
 }
 
@@ -64,7 +107,7 @@ export function EmployeeButton({ employee, label }: { employee?: Employee; label
         )
       }
       title={editing ? `Edit ${employee!.name}` : "Add a person"}
-      description="Work goes to people by what they handle. This doesn't create a login and sends them nothing."
+      description="This doesn't create a login and sends them nothing."
       action={saveEmployee.bind(null, employee?.id ?? null)}
       submitLabel={editing ? "Save" : "Add"}
     >
@@ -73,16 +116,16 @@ export function EmployeeButton({ employee, label }: { employee?: Employee; label
           <FormField id="emp-name" label="Name" error={errorFor(state, "name")}>
             {(p) => <Input {...p} name="name" defaultValue={employee?.name} placeholder="Joey Sharkey" autoComplete="off" required />}
           </FormField>
-          <FormField id="emp-email" label="Email" error={errorFor(state, "email")} hint="Their ringly.ie address. Email that came to it goes to them.">
+          <FormField id="emp-email" label="Email" error={errorFor(state, "email")} hint="Their ringly.ie address.">
             {(p) => <Input {...p} name="email" type="email" defaultValue={employee?.email} placeholder="joey.sharkey@ringly.ie" autoComplete="off" required />}
           </FormField>
           <FormField
             id="emp-handles"
             label="What they handle"
             error={errorFor(state, "handles")}
-            hint="The AI reads this to choose. For example: phone calls to dental practices, replies to cold emails, demos, the website."
+            hint="Optional, a note for you. For example: sales, phone calls to dental practices, the website."
           >
-            {(p) => <Textarea {...p} name="handles" defaultValue={employee?.handles} rows={3} required />}
+            {(p) => <Textarea {...p} name="handles" defaultValue={employee?.handles} rows={3} />}
           </FormField>
         </>
       )}
@@ -99,58 +142,57 @@ export function PersonCard({ person, choices }: { person: PersonView; choices: {
 
   return (
     <section
-      aria-label={e ? e.name : "Nobody yet"}
-      className={cn("flex flex-col rounded-xl border bg-card", !e && "border-dashed", e && !e.active && "opacity-70")}
+      aria-label={e.name}
+      className={cn("flex flex-col rounded-xl border bg-card", !e.active && "opacity-70")}
     >
       <header className="flex items-start justify-between gap-3 border-b px-4 py-3">
         <div className="min-w-0">
           <h2 className="truncate text-sm font-semibold">
-            {e ? e.name : "Nobody yet"}
-            {e && !e.active && <span className="font-normal text-muted-foreground"> · off</span>}
+            {e.name}
+            {!e.active && <span className="font-normal text-muted-foreground"> · off</span>}
           </h2>
-          <p className="truncate text-xs text-muted-foreground">{e ? e.email : "Press Find work to give these to someone, or pick a person."}</p>
-          {e?.handles && <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{e.handles}</p>}
+          <p className="truncate text-xs text-muted-foreground">{e.email}</p>
+          {e.handles && <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{e.handles}</p>}
         </div>
-        {e && (
-          <div className="flex shrink-0 items-center">
-            <EmployeeButton employee={e} />
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              disabled={pending}
-              aria-label={e.active ? `Switch ${e.name} off` : `Switch ${e.name} on`}
-              title={e.active ? "Switch off: no new work" : "Switch on"}
-              onClick={() => start(async () => report(await setEmployeeActive(e.id, !e.active)))}
-            >
-              <Power aria-hidden className={e.active ? "text-success" : undefined} />
-            </Button>
-            <ConfirmAction
-              trigger={
-                <Button variant="ghost" size="icon-sm" aria-label={`Remove ${e.name}`}>
-                  <Trash2 aria-hidden />
-                </Button>
-              }
-              title={`Remove ${e.name}?`}
-              description="Their open tasks stay, with nobody on them. Find work gives them to someone else."
-              confirmLabel="Remove"
-              action={() => removeEmployee(e.id)}
-            />
-          </div>
-        )}
+        <div className="flex shrink-0 items-center">
+          {e.active && <AddWorkButton people={choices} personId={e.id} label={`Add work for ${e.name}`} />}
+          <EmployeeButton employee={e} />
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            disabled={pending}
+            aria-label={e.active ? `Switch ${e.name} off` : `Switch ${e.name} on`}
+            title={e.active ? "Switch off: can't be picked for new work" : "Switch on"}
+            onClick={() => start(async () => report(await setEmployeeActive(e.id, !e.active)))}
+          >
+            <Power aria-hidden className={e.active ? "text-success" : undefined} />
+          </Button>
+          <ConfirmAction
+            trigger={
+              <Button variant="ghost" size="icon-sm" aria-label={`Remove ${e.name}`}>
+                <Trash2 aria-hidden />
+              </Button>
+            }
+            title={`Remove ${e.name}?`}
+            description="Move their open tasks to someone else first. Any left stay on the Tasks page with nobody on them."
+            confirmLabel="Remove"
+            action={() => removeEmployee(e.id)}
+          />
+        </div>
       </header>
 
       <div className="flex flex-wrap items-center gap-2 px-4 pt-3 text-xs text-muted-foreground">
         <Badge variant="secondary">{person.tasks.length} open</Badge>
         {overdue > 0 && <Badge variant="destructive">{overdue} overdue</Badge>}
-        {e && <span>{person.doneThisWeek} done this week</span>}
+        <span>{person.doneThisWeek} done this week</span>
       </div>
 
       {person.tasks.length === 0 ? (
-        <p className="px-4 py-6 text-sm text-muted-foreground">Nothing on. Find work will give them something when it comes in.</p>
+        <p className="px-4 py-6 text-sm text-muted-foreground">Nothing on.</p>
       ) : (
         <ul className="grid gap-2 p-3">
           {shown.map((t) => (
-            <TaskRow key={t.id} task={t} current={e?.id ?? null} choices={choices} />
+            <TaskRow key={t.id} task={t} current={e.id} choices={choices} />
           ))}
           {person.tasks.length > 8 && (
             <li>
@@ -163,7 +205,7 @@ export function PersonCard({ person, choices }: { person: PersonView; choices: {
         </ul>
       )}
 
-      {e && person.tasks.length > 0 && (
+      {person.tasks.length > 0 && (
         <footer className="mt-auto flex flex-wrap gap-2 border-t px-4 py-3">
           <Button
             variant="outline"
@@ -190,7 +232,7 @@ export function PersonCard({ person, choices }: { person: PersonView; choices: {
   );
 }
 
-function TaskRow({ task: t, current, choices }: { task: TeamTask; current: string | null; choices: { id: string; name: string }[] }) {
+function TaskRow({ task: t, current, choices }: { task: TeamTask; current: string; choices: { id: string; name: string }[] }) {
   const [pending, start] = useTransition();
   const [open, setOpen] = useState(false);
   return (
@@ -214,30 +256,18 @@ function TaskRow({ task: t, current, choices }: { task: TeamTask; current: strin
           <div className="mt-1 flex flex-wrap items-center gap-1.5">
             <PriorityBadge priority={t.priority} />
             <DueDate date={t.due_date} overdue={t.is_overdue} />
-            {t.assigned_by === "ai" && (
-              <span className="inline-flex items-center gap-1 text-xs text-muted-foreground" title={t.assign_reason ?? undefined}>
-                <Sparkles className="size-3" aria-hidden />
-                auto
-              </span>
-            )}
           </div>
-          {open && (
-            <div className="mt-2 grid gap-1 text-xs text-muted-foreground">
-              {t.description && <p className="whitespace-pre-line">{t.description}</p>}
-              {t.assign_reason && <p className="italic">Why them: {t.assign_reason}</p>}
-            </div>
-          )}
+          {open && t.description && <p className="mt-2 whitespace-pre-line text-xs text-muted-foreground">{t.description}</p>}
         </div>
       </div>
       <NativeSelect
         className="mt-2"
         aria-label={`Who does "${t.title}"`}
-        value={current ?? ""}
+        value={current}
         disabled={pending}
-        onChange={(ev) => start(async () => report(await assignTask(t.id, ev.target.value || null)))}
+        onChange={(ev) => start(async () => report(await assignTask(t.id, ev.target.value)))}
       >
-        <option value="">Nobody</option>
-        {current && !choices.some((c) => c.id === current) && <option value={current}>Someone switched off</option>}
+        {!choices.some((c) => c.id === current) && <option value={current}>Someone switched off</option>}
         {choices.map((c) => (
           <option key={c.id} value={c.id}>
             {c.name}

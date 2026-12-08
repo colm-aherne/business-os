@@ -1,5 +1,4 @@
 import "server-only";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireAdmin } from "@/lib/auth/dal";
 import { ResendError, listWebsiteLeads, resendConfigured, type WebsiteLead } from "@/lib/integrations/resend";
 import { SENDERS } from "@/lib/ringly/config";
@@ -30,9 +29,9 @@ export function isWaiting(l: WebsiteLeadRow, now = Date.now()): boolean {
   return !(l.email && OWN.has(l.email.toLowerCase()));
 }
 
-/** Website leads from Resend, each matched to a CRM contact by email. Owner and admins only, or a server job with `ctx`. */
-export async function loadWebsiteLeads(ctx?: { supabase: SupabaseClient; businessId: string }): Promise<WebsiteLeadsResult> {
-  const business = ctx ? { id: ctx.businessId } : (await requireAdmin()).business;
+/** Website leads from Resend, each matched to a CRM contact by email. Owner and admins only. */
+export async function loadWebsiteLeads(): Promise<WebsiteLeadsResult> {
+  const { business } = await requireAdmin();
   if (!resendConfigured()) return { state: "not_configured" };
 
   let leads: WebsiteLead[];
@@ -43,7 +42,7 @@ export async function loadWebsiteLeads(ctx?: { supabase: SupabaseClient; busines
     return { state: "error", message: e instanceof ResendError ? e.message : "Couldn't load the website leads from Resend." };
   }
 
-  const supabase = ctx?.supabase ?? (await createClient());
+  const supabase = await createClient();
   const emails = [...new Set(leads.map((l) => l.email?.toLowerCase()).filter((e): e is string => Boolean(e)))];
   const [contacts, settings] = await Promise.all([
     emails.length

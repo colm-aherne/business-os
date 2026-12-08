@@ -65,7 +65,8 @@ export function describeActivity(a: ActivityEntry): { text: string; href: string
     case "team.work_found": {
       const made = Number(m.created ?? 0);
       const moved = Number(m.assigned ?? 0);
-      return { text: `Find work: ${made} new ${made === 1 ? "task" : "tasks"}, ${moved} assigned`, href: "/team" };
+      const how = m.automatic ? " (morning run)" : "";
+      return { text: `Find work${how}: ${made} new ${made === 1 ? "task" : "tasks"}${moved ? `, ${moved} assigned` : ""}`, href: "/team" };
     }
     case "employee.added":
       return { text: `Added ${name ?? "someone"} to Team tasks`, href: "/team" };
