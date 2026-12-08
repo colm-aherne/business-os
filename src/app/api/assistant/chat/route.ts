@@ -4,7 +4,7 @@ import { logActivity } from "@/lib/activity";
 import type { AssistantMeta, ChatEvent } from "@/lib/ai/events";
 import { runTurn, titleFor, type HistoryItem } from "@/lib/ai/orchestrator";
 import { systemPrompt } from "@/lib/ai/prompt";
-import { getActiveBusiness, getCurrentUser } from "@/lib/auth/dal";
+import { getActiveBusiness, getCurrentUser, isAdminRole } from "@/lib/auth/dal";
 import { todayIn } from "@/lib/format";
 import { getGmailConnection, gmailUsable } from "@/lib/integrations/gmail-account";
 import { createClient } from "@/lib/supabase/server";
@@ -18,6 +18,8 @@ import { createClient } from "@/lib/supabase/server";
 const body = z.object({
   conversationId: z.string().uuid().optional(),
   message: z.string().trim().min(1, "Write a message.").max(8000, "Keep messages under 8,000 characters."),
+  /** The page the chat bubble was opened on, e.g. "Cold email". Context only. */
+  page: z.string().trim().max(80).optional(),
 });
 
 const json = (d: unknown, status: number) => Response.json(d, { status, headers: { "cache-control": "no-store" } });
@@ -89,6 +91,7 @@ export async function POST(req: NextRequest) {
     getGmailConnection(supabase, business.id).catch(() => null),
   ]);
   const gmailOn = !!gmail && gmailUsable(gmail);
+  const admin = isAdminRole(business.role);
   const system = systemPrompt({
     name: business.name,
     industry: business.industry,
@@ -97,6 +100,8 @@ export async function POST(req: NextRequest) {
     today: todayIn(business.timezone),
     ownerName: user.displayName,
     gmail: gmailOn ? (gmail?.email ?? "your account") : null,
+    admin,
+    page: parsed.data.page?.replace(/[^\p{L}\p{N} →&/-]/gu, "") || null,
   });
 
   const abort = new AbortController();
@@ -108,7 +113,7 @@ export async function POST(req: NextRequest) {
     message,
     signal: abort.signal,
     conversationId,
-    connected: { gmail: gmailOn },
+    connected: { gmail: gmailOn, admin },
   });
   const firstExchange = history.length === 0;
   const startedAt = Date.now();

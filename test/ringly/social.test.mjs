@@ -116,6 +116,17 @@ sheet[4][HEAD.indexOf("publish_at")] = at(now - 60_000);
 await refuses(() => skipSocialPost(deps(), { id: "p4", skip: true }), /time has come/, "a post whose time has come can't be changed");
 
 /* ---- nothing here posts ---- */
+
+/* ---- the Social tab's tracker: history of what went out ---- */
+{
+  const old = row({ id: "forty", publish_at: at(now - 40 * 864e5), fb_post_id: "123_456", status: "done", headline: "Forty days ago", source: "auto" });
+  const ancient = row({ id: "ancient", publish_at: at(now - 120 * 864e5), fb_post_id: "1", status: "done", source: "auto" });
+  const h = parseQueue({ head: Object.fromEntries(HEAD.map((x, i) => [x, i])), rows: [...queue().slice(1), old, ancient], timeZone: "UTC" }, now).history;
+  ok(h.map((p) => p.id).join() === "p3,p2,p1,old,forty", "history: past posts in the last 90 days, newest first, none from the future");
+  ok(!parsed.posts.some((p) => p.id === "old"), "the autopilot list still shows only the last 3 days");
+  ok(h.find((p) => p.id === "forty").facebookUrl === "https://www.facebook.com/123_456", "a real Facebook post id links to the post");
+  ok(h.find((p) => p.id === "p1").facebookUrl === "", "a Make receipt is not a link");
+}
 const src = fs.readFileSync(path.join(root, "src/lib/ringly/social.ts"), "utf8");
 ok(!/graph\.facebook|hook\.|make\.com|tiktokapis|UrlFetch/.test(src), "social.ts only reads and edits the queue sheet; it never posts");
 

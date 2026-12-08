@@ -72,6 +72,7 @@ export const TOOL_LABEL: Record<string, string> = {
   search_email: "Searched Gmail",
   read_email_thread: "Read an email conversation",
   create_gmail_draft: "Proposed a Gmail draft",
+  get_manager_data: "Checked Ringly Manager",
 };
 
 export const ACTION_STATUS_LABEL: Record<ActionStatus, string> = {

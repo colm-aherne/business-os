@@ -9,6 +9,7 @@ import { Kbd } from "@/components/ui/kbd";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { moreNav, primaryNav, secondaryNav } from "@/lib/navigation";
+import { OPEN_ASSISTANT } from "@/components/ai/assistant-bubble";
 import { useRole, visibleTo } from "./role-store";
 import { cn } from "@/lib/utils";
 import { CommandPalette } from "./command-palette";
@@ -25,7 +26,18 @@ const MORE_KEY = "bos.sidebar.more";
  * AI entry point and notification centre. Static, so it renders instantly; the
  * account slot streams in once the session has been read on the server.
  */
-export function AppShell({ account, children, canSignOut = true }: { account: React.ReactNode; children: React.ReactNode; canSignOut?: boolean }) {
+export function AppShell({
+  account,
+  assistant,
+  children,
+  canSignOut = true,
+}: {
+  account: React.ReactNode;
+  /** The floating assistant bubble (bottom left). */
+  assistant?: React.ReactNode;
+  children: React.ReactNode;
+  canSignOut?: boolean;
+}) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -145,12 +157,15 @@ export function AppShell({ account, children, canSignOut = true }: { account: Re
             </button>
 
             <div className="ml-auto flex items-center gap-1">
-              <Button asChild variant="outline" size="sm" className="gap-1.5 border-ai/30 text-ai hover:bg-ai-muted hover:text-ai">
-                <Link href="/assistant">
-                  <Sparkles aria-hidden />
-                  <span className="hidden sm:inline">Ask AI</span>
-                  <span className="sr-only sm:hidden">Ask AI</span>
-                </Link>
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5 border-ai/30 text-ai hover:bg-ai-muted hover:text-ai"
+                onClick={() => window.dispatchEvent(new Event(OPEN_ASSISTANT))}
+              >
+                <Sparkles aria-hidden />
+                <span className="hidden sm:inline">Ask AI</span>
+                <span className="sr-only sm:hidden">Ask AI</span>
               </Button>
               <NotificationsMenu />
             </div>
@@ -163,6 +178,7 @@ export function AppShell({ account, children, canSignOut = true }: { account: Re
       </div>
 
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} canSignOut={canSignOut} />
+      {assistant}
     </ShellContext>
   );
 }

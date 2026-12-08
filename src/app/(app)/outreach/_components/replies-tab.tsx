@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import {
   GROUPS,
+  REPLY_SORTS,
   STATUSES,
   day,
   fmtDate,
@@ -18,11 +19,14 @@ import {
   isDue,
   nextStep,
   nowISO,
+  replySortGroups,
   short,
+  sortReplies,
   st,
   theirText,
   thread,
   type OutreachRow,
+  type ReplySort,
 } from "@/lib/ringly/view";
 import { useOutreach } from "./store";
 import { Initials, MovePill } from "./ui";
@@ -42,6 +46,7 @@ export function RepliesTab({ group, setGroup }: { group: string; setGroup: (g: s
   const { data, view, account } = useOutreach();
   const [q, setQ] = useState("");
   const [niche, setNiche] = useState("all");
+  const [sort, setSort] = useState<ReplySort>("smart");
   const [shown, setShown] = useState(60);
   const [open, setOpen] = useState<Set<string>>(new Set());
 
@@ -50,18 +55,16 @@ export function RepliesTab({ group, setGroup }: { group: string; setGroup: (g: s
   const rows = useMemo(() => {
     const needle = q.toLowerCase();
     const g = GROUPS.find((x) => x[0] === group);
-    return O.filter((o) => {
+    const list = O.filter((o) => {
       if (group === "due" && !isDue(view, o)) return false;
       if (g && !g[2].includes(st(view, o))) return false;
       if (niche !== "all" && o.niche !== niche) return false;
       if (needle && ![o.business, o.contact, o.email, o.location].join(" ").toLowerCase().includes(needle)) return false;
       return true;
-    }).sort(
-      (a, b) =>
-        groupIndex(view, a) - groupIndex(view, b) ||
-        String(b.lastReplyDate || b.sent).localeCompare(String(a.lastReplyDate || a.sent)),
-    );
-  }, [O, view, group, niche, q]);
+    });
+    return sortReplies(view, list, sort);
+  }, [O, view, group, niche, q, sort]);
+  const grouped = replySortGroups(sort);
 
   if (!data) return null;
 
@@ -104,6 +107,14 @@ export function RepliesTab({ group, setGroup }: { group: string; setGroup: (g: s
             <option key={n}>{n}</option>
           ))}
         </NativeSelect>
+        <NativeSelect aria-label="Sort replies" value={sort} onChange={(e) => setSort(e.target.value as ReplySort)} className="min-w-44">
+          {REPLY_SORTS.map(([k, l]) => (
+            <option key={k} value={k}>
+              {l}
+            </option>
+          ))}
+        </NativeSelect>
+        <span className="ml-auto font-mono text-xs text-muted-foreground">{rows.length} shown</span>
       </div>
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by status">
         {chips.map(([k, l, c]) => (
@@ -132,7 +143,7 @@ export function RepliesTab({ group, setGroup }: { group: string; setGroup: (g: s
         <div className="overflow-hidden rounded-xl border bg-card">
           {visible.map((o, i) => {
             const k = groupIndex(view, o);
-            const head = i === 0 || groupIndex(view, visible[i - 1]) !== k;
+            const head = grouped && (i === 0 || groupIndex(view, visible[i - 1]) !== k);
             const G = GROUPS[k] ?? ["other", "Other", [], ""];
             return (
               <Fragment key={o.threadId}>

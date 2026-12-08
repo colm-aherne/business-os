@@ -3,6 +3,8 @@ import { AccountMenu } from "@/components/shell/account-menu";
 import { AppShell } from "@/components/shell/app-shell";
 import { RoleReporter } from "@/components/shell/role-store";
 import { Skeleton } from "@/components/ui/skeleton";
+import { AssistantBubble } from "@/components/ai/assistant-bubble";
+import { aiStatus } from "@/lib/ai/config";
 import { requireBusiness } from "@/lib/auth/dal";
 import { ownerModeOn } from "@/lib/auth/owner-mode";
 
@@ -15,6 +17,11 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
     <AppShell
       // In owner mode there's no signing in or out (lib/auth/owner-mode.ts).
       canSignOut={!ownerModeOn()}
+      assistant={
+        <Suspense fallback={null}>
+          <Assistant />
+        </Suspense>
+      }
       account={
         <Suspense fallback={<Skeleton className="h-11 w-full rounded-md" />}>
           <Account />
@@ -35,4 +42,10 @@ async function Account() {
       <AccountMenu name={user.displayName} email={user.email} businessName={business.name} canSignOut={!ownerModeOn()} />
     </>
   );
+}
+
+async function Assistant() {
+  await requireBusiness();
+  const status = aiStatus();
+  return <AssistantBubble available={status.chat !== null} providerLabel={status.chatLabel} />;
 }

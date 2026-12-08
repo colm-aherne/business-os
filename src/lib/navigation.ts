@@ -25,7 +25,7 @@ export type NavItem = {
   adminOnly?: boolean;
 };
 
-type Route = "/" | "/growth" | "/assistant" | "/crm" | "/inbox" | "/outreach" | "/socials" | "/projects" | "/knowledge" | "/analytics" | "/applications" | "/settings";
+type Route = "/" | "/growth" | "/assistant" | "/crm" | "/inbox" | "/outreach" | "/social" | "/projects" | "/knowledge" | "/analytics" | "/applications" | "/settings";
 
 /** The main things Ringly runs on, in the order they're used. */
 export const primaryNav: NavItem[] = [
@@ -60,6 +60,14 @@ export const primaryNav: NavItem[] = [
     adminOnly: true,
   },
   {
+    href: "/social",
+    label: "Social",
+    description: "Track every Instagram, Facebook and TikTok post: what went out, what failed, posting streaks and content mix, plus the autopilot queue.",
+    icon: Megaphone,
+    keywords: ["social", "socials", "facebook", "instagram", "tiktok", "posts", "reels", "autopilot", "tracker", "content", "marketing"],
+    adminOnly: true,
+  },
+  {
     href: "/growth",
     label: "Growth",
     description: "Sales and MRR, website visitors, social followers, content experiments and the cold-email funnel.",
@@ -78,14 +86,6 @@ export const primaryNav: NavItem[] = [
 
 /** Everything else: still one click away, under "More" in the sidebar. */
 export const moreNav: NavItem[] = [
-  {
-    href: "/socials",
-    label: "Socials",
-    description: "Ringly's social autopilot: planned and posted Facebook, Instagram and TikTok posts, skip a post, on/off.",
-    icon: Megaphone,
-    keywords: ["social", "facebook", "instagram", "tiktok", "posts", "autopilot", "marketing"],
-    adminOnly: true,
-  },
   {
     href: "/projects",
     label: "Projects",

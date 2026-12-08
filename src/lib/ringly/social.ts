@@ -15,6 +15,8 @@ export const SOCIAL_SHEET_ID = "1S7MwTs3DOqbJFcjjo8rFkhV_DsqxXqHwVIju0C98Lp4";
 const TAB = "Queue";
 const SHEETS = "https://sheets.googleapis.com/v4/spreadsheets";
 const SHOW_PAST_DAYS = 3;
+/** How far back the Social tab's tracker looks. */
+export const HISTORY_DAYS = 90;
 const q = encodeURIComponent;
 
 export const SOCIAL_LINKS = {
@@ -138,7 +140,7 @@ function googleState(value: string, rowStatus: string, due: boolean, auto: boole
   return on && auto && due && rowStatus === "done" ? "waiting" : "none";
 }
 
-export function parseQueue(raw: Raw, now = Date.now()): { posts: SocialPost[]; instagramOn: boolean; tiktokOn: boolean; googleOn: boolean } {
+export function parseQueue(raw: Raw, now = Date.now()): { posts: SocialPost[]; history: SocialPost[]; instagramOn: boolean; tiktokOn: boolean; googleOn: boolean } {
   const { head, rows, timeZone } = raw;
   const withTime = rows
     .filter((r) => text(r, head, "id"))
@@ -152,9 +154,7 @@ export function parseQueue(raw: Raw, now = Date.now()): { posts: SocialPost[]; i
   // apps-script/google-business writes "gbp <post>" (or "failed: …") into the gbp column; "-" means not for Google.
   const googleOn = recent.some((x) => /^(gbp |failed)/i.test(text(x.r, head, "gbp")));
 
-  const posts = withTime
-    .filter((x) => now - x.at < SHOW_PAST_DAYS * 864e5)
-    .map(({ r, at }): SocialPost => {
+  const toPost = ({ r, at }: { r: unknown[]; at: number }): SocialPost => {
       const status = text(r, head, "status").toLowerCase();
       const auto = text(r, head, "source") === "auto";
       const due = at <= now;
@@ -181,10 +181,20 @@ export function parseQueue(raw: Raw, now = Date.now()): { posts: SocialPost[]; i
         google: googleState(text(r, head, "gbp"), status, due, auto, googleOn),
         canSkip: auto && !sent && !due && status !== "skipped",
         canRestore: auto && status === "skipped" && !fb && !due,
+        kind: /video/i.test(text(r, head, "source")) || /\.(mp4|mov)$/i.test(text(r, head, "image_file_id")) ? "video" : "image",
+        facebookUrl: /^\d+(_\d+)?$/.test(fb) ? `https://www.facebook.com/${fb}` : "",
       };
-    })
+  };
+  const posts = withTime
+    .filter((x) => now - x.at < SHOW_PAST_DAYS * 864e5)
+    .map(toPost)
     .sort((a, b) => a.at.localeCompare(b.at));
-  return { posts, instagramOn, tiktokOn, googleOn };
+  // Everything whose time has come in the tracker's window, newest first.
+  const history = withTime
+    .filter((x) => x.at <= now && now - x.at < HISTORY_DAYS * 864e5)
+    .map(toPost)
+    .sort((a, b) => b.at.localeCompare(a.at));
+  return { posts, history, instagramOn, tiktokOn, googleOn };
 }
 
 async function mainToken(deps: Deps) {
@@ -197,9 +207,10 @@ async function mainToken(deps: Deps) {
 
 export async function loadSocial(deps: Deps): Promise<Omit<SocialData, "autopilot">> {
   const raw = await readQueue(await mainToken(deps));
-  const { posts, instagramOn, tiktokOn, googleOn } = parseQueue(raw);
+  const { posts, history, instagramOn, tiktokOn, googleOn } = parseQueue(raw);
   return {
     posts,
+    history,
     instagramOn,
     tiktokOn,
     googleOn,

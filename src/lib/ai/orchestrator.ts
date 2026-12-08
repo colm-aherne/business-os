@@ -31,10 +31,10 @@ function callables(
   conversationId: string | null,
   onSources: (s: SourceRef[]) => void,
   onAction: (a: ActionView) => void,
-  connected: { gmail: boolean },
+  connected: { gmail: boolean; admin?: boolean },
 ): Callable[] {
   const turnKey = randomUUID();
-  const offered = (t: { requires?: "gmail" }) => !t.requires || connected[t.requires];
+  const offered = (t: { requires?: "gmail" | "admin" }) => !t.requires || !!connected[t.requires];
   const reads: Callable[] = TOOLS.filter(offered).map((t) => ({
     name: t.name,
     description: t.description,
@@ -182,7 +182,7 @@ export function runTurn(opts: {
   signal: AbortSignal;
   conversationId?: string | null;
   /** Which integrations are connected (looked up when not given). Their tools are only offered when they are. */
-  connected?: { gmail: boolean };
+  connected?: { gmail: boolean; admin?: boolean };
 }) {
   const provider = chatProvider();
   const result: TurnResult = { actions: [], text: "", tools: [], sources: [], usage: { input: 0, output: 0 }, model: "", provider: provider ?? "none" };
