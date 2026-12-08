@@ -531,5 +531,45 @@ check("analytics: a 7-day period has 7 days", an7.tasks.daily.length === 7 && an
   check("growth: social numbers for the owner and admins only", fPosts.rows.length === 0 && bPosts.rows.length === 0);
 }
 
+/* ---------------- Phase 9: team tasks (employees, who a task is for) ---------------- */
+{
+  const D = "44444444-4444-4444-4444-444444444444"; // admin in A's business
+  const F = "66666666-6666-6666-6666-666666666666"; // member in A's business
+
+  const joey = (await as(D, () => db.query(
+    `insert into public.employees (business_id, name, email, handles) values ($1, 'Joey', 'joey.sharkey@ringly.ie', 'Calls to dental practices') returning id`,
+    [bidA],
+  ))).rows[0].id;
+  check("team tasks: an admin adds an employee", Boolean(joey));
+  await expectError("team tasks: one employee per email (any case)", () =>
+    as(A, () => db.query(`insert into public.employees (business_id, name, email) values ($1, 'Joey again', 'Joey.Sharkey@ringly.ie')`, [bidA])));
+  await expectError("team tasks: a member can't add employees", () =>
+    as(F, () => db.query(`insert into public.employees (business_id, name, email) values ($1, 'X', 'x@ringly.ie')`, [bidA])));
+  await expectError("team tasks: an email must look like one", () =>
+    as(A, () => db.query(`insert into public.employees (business_id, name, email) values ($1, 'Bad', 'not-an-email')`, [bidA])));
+  const fSees = await as(F, () => db.query(`select name from public.employees where business_id = $1`, [bidA]));
+  const bSees = await as(B, () => db.query(`select 1 from public.employees where business_id = $1`, [bidA]));
+  check("team tasks: members see the employees; outsiders don't", fSees.rows.length === 1 && bSees.rows.length === 0);
+  const fEdit = await as(F, () => db.query(`update public.employees set name = 'Hacked' where id = $1`, [joey]));
+  check("team tasks: a member can't rename an employee", fEdit.affectedRows === 0);
+
+  const t = (await as(A, () => db.query(
+    `insert into public.tasks (business_id, title, assignee_id, assigned_by, assign_reason, source_key) values ($1, 'Call Meares Dental', $2, 'ai', 'Joey does dental calls', 'reply-1-abc:2026-12-08') returning id`,
+    [bidA, joey],
+  ))).rows[0].id;
+  const viaView = (await as(F, () => db.query(`select assignee_id, assigned_by, source_key, is_overdue from public.task_overview where id = $1`, [t]))).rows[0];
+  check("team tasks: task_overview shows who a task is for", viaView && viaView.assignee_id === joey && viaView.assigned_by === "ai" && viaView.is_overdue === false);
+  await expectError("team tasks: one task per waiting thing", () =>
+    as(A, () => db.query(`insert into public.tasks (business_id, title, source_key) values ($1, 'Again', 'reply-1-abc:2026-12-08')`, [bidA])));
+  await expectError("team tasks: assigned_by is ai or user", () =>
+    as(A, () => db.query(`insert into public.tasks (business_id, title, assigned_by) values ($1, 'x', 'robot')`, [bidA])));
+  const empB = (await as(B, () => db.query(`insert into public.employees (business_id, name, email) values ($1, 'Other', 'o@beta.test') returning id`, [bidB]))).rows[0].id;
+  await expectError("team tasks: a task can't go to another business's employee", () =>
+    as(A, () => db.query(`insert into public.tasks (business_id, title, assignee_id) values ($1, 'x', $2)`, [bidA, empB])));
+  await as(A, () => db.query(`delete from public.employees where id = $1`, [joey]));
+  const kept = (await as(A, () => db.query(`select assignee_id, business_id from public.tasks where id = $1`, [t]))).rows[0];
+  check("team tasks: removing an employee keeps their tasks, unassigned", kept && kept.assignee_id === null && kept.business_id === bidA);
+}
+
 console.log(failures === 0 ? "\nALL CHECKS PASSED" : `\n${failures} CHECK(S) FAILED`);
 process.exit(failures === 0 ? 0 : 1);

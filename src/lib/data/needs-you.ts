@@ -31,6 +31,11 @@ export type NeedsYouItem = {
   since: string;
   href: string;
   external: boolean;
+  /** Their email address, when known (Team tasks puts it in the task). */
+  email?: string | null;
+  /** The ringly.ie mailbox or sending account it came to. */
+  mailbox?: string | null;
+  contactId?: string | null;
 };
 
 export type NeedsYou = {
@@ -84,6 +89,8 @@ export async function getNeedsYou(): Promise<NeedsYou> {
       since: date,
       href: `/crm/${c.id}`,
       external: false,
+      email: c.email,
+      contactId: c.id,
     });
   }
 
@@ -102,6 +109,8 @@ export async function getNeedsYou(): Promise<NeedsYou> {
           since: l.receivedAt,
           href: "/inbox",
           external: false,
+          email: l.email ?? null,
+          mailbox: "ringly.ie contact form",
         });
       }
     }
@@ -123,6 +132,8 @@ export async function getNeedsYou(): Promise<NeedsYou> {
           since: l.receivedAt,
           href: "/inbox",
           external: false,
+          email: l.fromEmail,
+          mailbox: l.mailbox,
         });
       }
     }
@@ -145,6 +156,8 @@ export async function getNeedsYou(): Promise<NeedsYou> {
         since: r.since,
         href: r.gmailUrl,
         external: true,
+        email: r.email,
+        mailbox: r.account,
       });
     }
   }

@@ -60,6 +60,19 @@ export function describeActivity(a: ActivityEntry): { text: string; href: string
       };
     case "task.deleted":
       return { text: `Deleted task ${quoted}`.trim(), href: null };
+    case "task.assigned":
+      return { text: `Moved ${quoted || "a task"} to someone else`, href: "/team" };
+    case "team.work_found": {
+      const made = Number(m.created ?? 0);
+      const moved = Number(m.assigned ?? 0);
+      return { text: `Find work: ${made} new ${made === 1 ? "task" : "tasks"}, ${moved} assigned`, href: "/team" };
+    }
+    case "employee.added":
+      return { text: `Added ${name ?? "someone"} to Team tasks`, href: "/team" };
+    case "employee.updated":
+      return { text: `Updated ${name ?? "someone"} in Team tasks`, href: "/team" };
+    case "employee.removed":
+      return { text: `Removed ${name ?? "someone"} from Team tasks`, href: "/team" };
     case "document.indexed":
       return { text: "Added a document to the Knowledge Base", href: link("/knowledge") };
     case "document.note_created":

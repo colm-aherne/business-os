@@ -1,6 +1,7 @@
 import {
   BarChart3,
   BookOpen,
+  ClipboardCheck,
   FolderKanban,
   Inbox,
   LayoutGrid,
@@ -25,7 +26,7 @@ export type NavItem = {
   adminOnly?: boolean;
 };
 
-type Route = "/" | "/growth" | "/assistant" | "/crm" | "/inbox" | "/outreach" | "/social" | "/projects" | "/knowledge" | "/analytics" | "/applications" | "/settings";
+type Route = "/" | "/growth" | "/assistant" | "/crm" | "/inbox" | "/outreach" | "/social" | "/projects" | "/knowledge" | "/analytics" | "/applications" | "/settings" | "/team";
 
 /** The main things Ringly runs on, in the order they're used. */
 export const primaryNav: NavItem[] = [
@@ -50,6 +51,14 @@ export const primaryNav: NavItem[] = [
     description: "Clinics, dentists and trades you're talking to: contacts, pipeline and customers.",
     icon: Users,
     keywords: ["crm", "contacts", "leads", "customers", "pipeline"],
+  },
+  {
+    href: "/team",
+    label: "Team tasks",
+    description: "Who's doing what: Find work turns everything waiting into tasks and the AI gives each one to the right person.",
+    icon: ClipboardCheck,
+    keywords: ["team", "employees", "staff", "tasks", "assign", "work", "to do", "joey", "donnacha", "brian", "delegate"],
+    adminOnly: true,
   },
   {
     href: "/outreach",

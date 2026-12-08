@@ -121,6 +121,11 @@ export type Task = {
   completed_at: string | null;
   created_at: string;
   updated_at: string;
+  /** Team tasks (phase 9): who it's for, who chose them, why, and what it was made from. */
+  assignee_id: string | null;
+  assigned_by: "ai" | "user" | null;
+  assign_reason: string | null;
+  source_key: string | null;
 };
 
 export type TaskOverview = Task & { is_overdue: boolean };
