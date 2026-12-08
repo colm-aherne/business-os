@@ -450,3 +450,85 @@ export const initials = (n: string) =>
     .map((w) => w[0])
     .join("")
     .toUpperCase() || "?";
+
+// Sorting the Replies and Leads tabs ------------------------------------------------
+
+/** Statuses where the next move is yours: the longest-waiting goes first in Smart order. */
+const YOUR_MOVE = ["Interested", "Call booked", "Replied"];
+const lastTouch = (o: OutreachRow) => String(o.lastReplyDate || o.sent || "");
+const byText = (a: string, b: string) => a.localeCompare(b, "en", { sensitivity: "base" });
+
+export const REPLY_SORTS = [
+  ["smart", "Smart: your move first"],
+  ["newest", "Newest activity"],
+  ["waiting", "Waiting longest"],
+  ["followup", "Follow-up date"],
+  ["business", "Business A–Z"],
+  ["niche", "Niche"],
+] as const;
+export type ReplySort = (typeof REPLY_SORTS)[number][0];
+/** Only Smart order keeps the status groups and their headings. */
+export const replySortGroups = (s: ReplySort) => s === "smart";
+
+export function sortReplies(v: View, rows: OutreachRow[], sort: ReplySort): OutreachRow[] {
+  const out = [...rows];
+  const newest = (a: OutreachRow, b: OutreachRow) => lastTouch(b).localeCompare(lastTouch(a));
+  const cmp: Record<ReplySort, (a: OutreachRow, b: OutreachRow) => number> = {
+    smart: (a, b) => {
+      const g = groupIndex(v, a) - groupIndex(v, b);
+      if (g) return g;
+      // Where it's your move, whoever has waited longest is on top; everywhere else, the latest first.
+      return YOUR_MOVE.includes(st(v, a)) ? lastTouch(a).localeCompare(lastTouch(b)) : newest(a, b);
+    },
+    newest,
+    waiting: (a, b) => lastTouch(a).localeCompare(lastTouch(b)),
+    followup: (a, b) => (day(a.followUp) || "9999").localeCompare(day(b.followUp) || "9999") || newest(a, b),
+    business: (a, b) => byText(a.business, b.business),
+    niche: (a, b) => byText(a.niche || "~", b.niche || "~") || newest(a, b),
+  };
+  return out.sort(cmp[sort] ?? cmp.smart);
+}
+
+export const LEAD_SORTS = [
+  ["best", "Best first: unsent, top score"],
+  ["newest", "Newest added"],
+  ["score", "Highest score"],
+  ["business", "Business A–Z"],
+  ["niche", "Niche"],
+] as const;
+export type LeadSort = (typeof LEAD_SORTS)[number][0];
+export const LEAD_STAGES = [
+  ["all", "Any stage"],
+  ["new", "Not emailed yet"],
+  ["sent", "Emailed, no reply"],
+  ["replied", "Replied"],
+  ["interested", "Interested"],
+  ["dead", "Said no or bounced"],
+] as const;
+export type LeadStage = (typeof LEAD_STAGES)[number][0];
+
+/** Which stage a lead is at, from the outreach row its email matches (none = drafted, not sent yet). */
+export function leadStage(v: View, o: OutreachRow | undefined): Exclude<LeadStage, "all"> {
+  if (!o) return "new";
+  const s = st(v, o);
+  if (IN.includes(s)) return "interested";
+  if (s === "Not interested" || s === "Bounced") return "dead";
+  if (s === "Sent") return "sent";
+  return "replied";
+}
+
+const scoreOf = (l: Lead) => (l.score === "" || l.score == null || Number.isNaN(Number(l.score)) ? -1 : Number(l.score));
+
+export function sortLeads(leads: Lead[], sort: LeadSort, sentBy: Map<string, OutreachRow>): Lead[] {
+  const added = (a: Lead, b: Lead) => String(b.added).localeCompare(String(a.added));
+  const score = (a: Lead, b: Lead) => scoreOf(b) - scoreOf(a);
+  const unsent = (l: Lead) => (sentBy.has(String(l.email).toLowerCase()) ? 1 : 0);
+  const cmp: Record<LeadSort, (a: Lead, b: Lead) => number> = {
+    best: (a, b) => unsent(a) - unsent(b) || score(a, b) || added(a, b),
+    newest: (a, b) => added(a, b) || score(a, b),
+    score: (a, b) => score(a, b) || added(a, b),
+    business: (a, b) => byText(a.business, b.business),
+    niche: (a, b) => byText(a.niche || "~", b.niche || "~") || score(a, b),
+  };
+  return [...leads].sort(cmp[sort] ?? cmp.best);
+}

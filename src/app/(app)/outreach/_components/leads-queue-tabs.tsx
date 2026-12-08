@@ -8,7 +8,7 @@ import { NativeSelect } from "@/components/native-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { capOf, day, fmtDate, short, st } from "@/lib/ringly/view";
+import { LEAD_SORTS, LEAD_STAGES, capOf, day, fmtDate, leadStage, short, sortLeads, st, type LeadSort, type LeadStage } from "@/lib/ringly/view";
 import { useOutreach } from "./store";
 import { StatusPill } from "./ui";
 
@@ -16,14 +16,24 @@ export function LeadsTab() {
   const { data, view, openChat } = useOutreach();
   const [q, setQ] = useState("");
   const [lday, setLday] = useState("all");
+  const [sort, setSort] = useState<LeadSort>("best");
+  const [stage, setStage] = useState<LeadStage>("all");
+  const [niche, setNiche] = useState("all");
   if (!data) return null;
 
   const sentBy = new Map(data.outreach.map((o) => [String(o.email).toLowerCase(), o]));
   const days = [...new Set(data.leads.map((l) => day(l.added)).filter(Boolean))].sort().reverse();
   const needle = q.toLowerCase();
-  const rows = data.leads
-    .filter((l) => (lday === "all" || day(l.added) === lday) && (!needle || [l.business, l.email, l.location, l.niche].join(" ").toLowerCase().includes(needle)))
-    .sort((a, b) => String(b.added).localeCompare(String(a.added)) || (Number(b.score) || 0) - (Number(a.score) || 0));
+  const niches = [...new Set(data.leads.map((l) => l.niche).filter(Boolean))].sort();
+  const stageOf = (email: string) => leadStage(view, sentBy.get(String(email).toLowerCase()));
+  const matched = data.leads.filter(
+    (l) =>
+      (lday === "all" || day(l.added) === lday) &&
+      (niche === "all" || l.niche === niche) &&
+      (stage === "all" || stageOf(l.email) === stage) &&
+      (!needle || [l.business, l.email, l.location, l.niche].join(" ").toLowerCase().includes(needle)),
+  );
+  const rows = sortLeads(matched, sort, sentBy);
 
   return (
     <div className="grid gap-4">
@@ -41,9 +51,32 @@ export function LeadsTab() {
             </option>
           ))}
         </NativeSelect>
+        <NativeSelect aria-label="Filter by stage" value={stage} onChange={(e) => setStage(e.target.value as LeadStage)} className="min-w-40">
+          {LEAD_STAGES.map(([k, l]) => (
+            <option key={k} value={k}>
+              {l}
+            </option>
+          ))}
+        </NativeSelect>
+        <NativeSelect aria-label="Filter by niche" value={niche} onChange={(e) => setNiche(e.target.value)} className="min-w-32">
+          <option value="all">All niches</option>
+          {niches.map((n) => (
+            <option key={n}>{n}</option>
+          ))}
+        </NativeSelect>
+        <NativeSelect aria-label="Sort leads" value={sort} onChange={(e) => setSort(e.target.value as LeadSort)} className="min-w-44">
+          {LEAD_SORTS.map(([k, l]) => (
+            <option key={k} value={k}>
+              {l}
+            </option>
+          ))}
+        </NativeSelect>
+        <span className="ml-auto font-mono text-xs text-muted-foreground">
+          {rows.length} of {data.leads.length}
+        </span>
       </div>
       {rows.length === 0 ? (
-        <EmptyState icon={Users} title="No leads yet" description="The lead finder adds them each morning." />
+        <EmptyState icon={Users} title={data.leads.length ? "No leads match" : "No leads yet"} description={data.leads.length ? "Change the filters above." : "The lead finder adds them each morning."} />
       ) : (
         <ul className="divide-y overflow-hidden rounded-xl border bg-card">
           {rows.map((l) => {

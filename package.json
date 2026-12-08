@@ -20,7 +20,8 @@
     "test:owner": "node test/owner-mode.test.mjs",
     "test:growth": "node test/growth.test.mjs",
     "test:cold": "node test/ringly/cold.test.mjs",
-    "test:social": "node test/ringly/social.test.mjs && node test/ringly/google-business-gs.test.mjs"
+    "test:social": "node test/ringly/social.test.mjs && node test/ringly/google-business-gs.test.mjs",
+    "test:sorting": "node test/ringly/sorting.test.mjs"
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "^0.3.330",

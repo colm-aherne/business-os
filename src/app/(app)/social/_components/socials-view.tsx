@@ -9,8 +9,10 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { formatRelative } from "@/lib/format";
 import { CONTROL_EVERY_MIN, OFFLINE_AFTER_MIN, type AutomationAction, type AutomationRequest } from "@/lib/ringly/automations-registry";
+import type { SocialPostRow } from "@/lib/growth";
 import type { SocialData, SocialPlatform, SocialPlatformState, SocialPost } from "@/lib/ringly/social-types";
 import { cn } from "@/lib/utils";
+import { SocialTracker } from "./social-tracker";
 
 const API = "/api/outreach";
 const ALL_PLATFORMS: SocialPlatform[] = ["facebook", "instagram", "tiktok", "google"];
@@ -43,7 +45,7 @@ function useApi() {
         cache: "no-store",
       });
       if (r.status === 401) {
-        router.push("/login?next=/socials");
+        router.push("/login?next=/social");
         throw new Error("Sign in first.");
       }
       const d = await r.json().catch(() => ({}));
@@ -54,7 +56,7 @@ function useApi() {
   );
 }
 
-export function SocialsView() {
+export function SocialsView({ performance }: { performance: { posts: SocialPostRow[]; error: string | null } }) {
   const api = useApi();
   const [data, setData] = useState<SocialData | null>(null);
   const [error, setError] = useState("");
@@ -120,6 +122,8 @@ export function SocialsView() {
   return (
     <div className="grid gap-6">
       {error && <Alert>{error}</Alert>}
+      <SocialTracker data={data} performance={performance} />
+      <h2 className="-mb-2 text-base font-semibold">Autopilot queue</h2>
       <AutopilotCard data={data} api={api} onRequest={(r) => setData((d) => (d ? { ...d, autopilot: { ...d.autopilot, requests: [r, ...d.autopilot.requests.filter((x) => x.id !== r.id)] } } : d))} />
       <Summary data={data} />
       <div className="flex flex-wrap items-center justify-between gap-2">

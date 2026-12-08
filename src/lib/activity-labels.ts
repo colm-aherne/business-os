@@ -90,7 +90,7 @@ export function describeActivity(a: ActivityEntry): { text: string; href: string
       const verb: Record<string, string> = { enable: "turn on", disable: "turn off", dry_run: "dry-run", run_now: "run" };
       return {
         text: `Asked ${String(m.account ?? "an account")} to ${verb[String(m.request)] ?? "change"} ${String(m.automation ?? "an automation")}`,
-        href: m.automation === "socialAutopilot" ? "/socials" : "/outreach?tab=automations",
+        href: m.automation === "socialAutopilot" ? "/social" : "/outreach?tab=automations",
       };
     }
     case "team.member_invited":
@@ -102,9 +102,9 @@ export function describeActivity(a: ActivityEntry): { text: string; href: string
     case "team.member_removed":
       return { text: "Removed someone from the team", href: "/settings#team" };
     case "social.post_skipped":
-      return { text: "Skipped a planned social post", href: "/socials" };
+      return { text: "Skipped a planned social post", href: "/social" };
     case "social.post_restored":
-      return { text: "Brought back a skipped social post", href: "/socials" };
+      return { text: "Brought back a skipped social post", href: "/social" };
     case "outreach.account_connected":
       return { text: `Connected ${String(m.account ?? "an outreach account")}`, href: "/outreach?tab=accounts" };
     case "outreach.account_disconnected":

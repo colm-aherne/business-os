@@ -32,10 +32,16 @@ export type SocialPost = {
   google: SocialPlatformState;
   canSkip: boolean;
   canRestore: boolean;
+  /** Video rows go out as Reels and TikTok videos. */
+  kind: "image" | "video";
+  /** The live Facebook post, when the poster recorded its id. */
+  facebookUrl: string;
 };
 
 export type SocialData = {
   posts: SocialPost[];
+  /** Every post whose time has come in the last 90 days, newest first: what the Social tab's tracker counts. */
+  history: SocialPost[];
   instagramOn: boolean;
   tiktokOn: boolean;
   /** The Google Business poster has posted (or tried to) in the last few days. */

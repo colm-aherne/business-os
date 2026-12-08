@@ -566,3 +566,9 @@ The rest of Phase 5: Google Calendar, n8n, specialised agents, and vector search
 ```
 npx supabase gen types typescript --linked > src/lib/supabase/database.types.ts
 ```
+
+## Dec 2026: Social tab, sorting and the chat bubble
+
+- **Social** (`/social`, in the main sidebar; `/socials` redirects): a post tracker on top of the autopilot queue. Per platform (Instagram, Facebook, TikTok): posts that went out, failed or missed, share of planned posts that went out, and the last post. Also posts per week, image vs video mix, engagement and top posts (from `social_posts`, filled by the Growth sync), and a 90-day post log. Data: `history` in `loadSocial` (`src/lib/ringly/social.ts`) and `src/lib/data/social-performance.ts`.
+- **Cold email sorting**: Replies has a sort menu (Smart: your move first, longest-waiting on top; newest activity; waiting longest; follow-up date; business A–Z; niche). Leads has stage (not emailed yet, emailed, replied, interested, said no or bounced), niche and sort filters (best first: unsent with the top score). Logic: `sortReplies`, `sortLeads`, `leadStage` in `src/lib/ringly/view.ts`; tests: `npm run test:sorting`.
+- **Chat bubble**: Ringly AI sits bottom left on every page (`src/components/ai/assistant-bubble.tsx`); the header's Ask AI button opens it. It's the same assistant as `/assistant`, told which page it was opened on, and for the owner and admins it can read cold email replies, social posts and stats, growth (visitors, sales, MRR) and who's waiting on you through one tool, `get_manager_data`. Conversations are saved; the expand button opens the current one full page.

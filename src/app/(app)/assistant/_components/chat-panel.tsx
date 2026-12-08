@@ -20,6 +20,14 @@ export type ChatMessage = {
   pending?: boolean;
 };
 
+/** Shorter list for the chat bubble, across the whole manager. */
+const BUBBLE_SUGGESTIONS = [
+  "What needs me today?",
+  "Who replied to cold emails this week?",
+  "How did our Instagram and TikTok posts do this week?",
+  "What's our MRR and how many website visitors this month?",
+];
+
 const SUGGESTIONS = [
   "What needs my attention today?",
   "Which leads haven't had a follow-up in two weeks?",
@@ -35,8 +43,17 @@ export function ChatPanel({
   available,
   providerLabel,
   endpoint = "/api/assistant/chat",
+  compact = false,
+  page,
+  onConversation,
 }: {
   endpoint?: string;
+  /** The floating chat bubble: fits its box, scrolls inside it and stays on the current page. */
+  compact?: boolean;
+  /** The page it was opened on, sent as context. */
+  page?: string;
+  /** Called with a new conversation's id (bubble only; the full page navigates instead). */
+  onConversation?: (id: string) => void;
   conversationId: string | null;
   initial: ChatMessage[];
   available: boolean;
@@ -51,8 +68,8 @@ export function ChatPanel({
   const convRef = useRef<string | null>(conversationId);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: "end" });
-  }, [messages]);
+    endRef.current?.scrollIntoView({ block: "end", behavior: compact ? "smooth" : "auto" });
+  }, [messages, compact]);
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
@@ -76,7 +93,7 @@ export function ChatPanel({
       const res = await fetch(endpoint, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ conversationId: convRef.current ?? undefined, message }),
+        body: JSON.stringify({ conversationId: convRef.current ?? undefined, message, page }),
         signal: abort.signal,
       });
       if (!res.ok || !res.body) {
@@ -124,7 +141,9 @@ export function ChatPanel({
       update((m) => ({ ...m, pending: false }));
       setBusy(false);
       abortRef.current = null;
-      if (newConversation) {
+      if (compact) {
+        if (newConversation) onConversation?.(newConversation);
+      } else if (newConversation) {
         router.replace(`/assistant?c=${newConversation}`, { scroll: false });
         // The title is written just after the answer; pick it up shortly.
         setTimeout(() => router.refresh(), 5000);
@@ -135,21 +154,22 @@ export function ChatPanel({
   }
 
   return (
-    <div className="flex min-h-[calc(100svh-11rem)] flex-col">
-      <div className="flex-1 space-y-6 pb-6">
+    <div className={cn("flex flex-col", compact ? "h-full min-h-0" : "min-h-[calc(100svh-11rem)]")}>
+      <div className={cn("flex-1", compact ? "min-h-0 space-y-4 overflow-y-auto overscroll-contain px-3 py-3" : "space-y-6 pb-6")}>
         {messages.length === 0 ? (
-          <div className="mx-auto flex max-w-xl flex-col items-center pt-10 text-center">
+          <div className={cn("mx-auto flex max-w-xl flex-col items-center text-center", compact ? "pt-4" : "pt-10")}>
             <span className="mb-4 flex size-11 items-center justify-center rounded-xl border bg-card">
               <Sparkles className="size-5 text-ai" aria-hidden />
             </span>
             <h2 className="text-lg font-semibold">Ask about your business</h2>
             <p className="mt-1.5 text-sm text-muted-foreground">
-              Answers come from your own records: contacts, projects, tasks, documents and activity. The assistant can propose changes, and
-              nothing changes until you approve it.
+              {compact
+                ? "It sees everything in the manager: leads, cold email, inbox, social posts, sales and tasks. Nothing changes until you approve it."
+                : "Answers come from your own records: contacts, projects, tasks, documents and activity. The assistant can propose changes, and nothing changes until you approve it."}
             </p>
             {available && (
-              <div className="mt-6 grid w-full gap-2 sm:grid-cols-2">
-                {SUGGESTIONS.map((s) => (
+              <div className={cn("grid w-full gap-2", compact ? "mt-4" : "mt-6 sm:grid-cols-2")}>
+                {(compact ? BUBBLE_SUGGESTIONS : SUGGESTIONS).map((s) => (
                   <button
                     key={s}
                     type="button"
@@ -168,7 +188,7 @@ export function ChatPanel({
         <div ref={endRef} />
       </div>
 
-      <div className="sticky bottom-0 -mx-1 bg-background px-1 pt-2 pb-1">
+      <div className={cn("bg-background", compact ? "border-t px-2 pt-2 pb-1.5" : "sticky bottom-0 -mx-1 px-1 pt-2 pb-1")}>
         {!available ? (
           <p className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning">
             <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -210,7 +230,7 @@ export function ChatPanel({
           </form>
         )}
         <p className="mt-1.5 text-center text-[0.7rem] text-muted-foreground">
-          {providerLabel} · Changes need your approval · Enter to send, Shift+Enter for a new line
+          {compact ? `${providerLabel} · Changes need your approval` : `${providerLabel} · Changes need your approval · Enter to send, Shift+Enter for a new line`}
         </p>
       </div>
     </div>

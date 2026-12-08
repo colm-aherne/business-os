@@ -18,7 +18,8 @@ const ok = (c, m) => { if (c) console.log("ok  ", m); else { fails++; console.lo
 const all = [...TOOLS, ...WRITE_TOOLS];
 const chars = JSON.stringify(toOai(all)).length;
 const full = all.reduce((n, t) => n + t.description.length, 0);
-ok(chars / 3.5 < 3000, `every tool fits in about ${Math.round(chars / 3.5)} tokens (was about 4,700)`);
+// 3,150 since Dec 2026: get_manager_data (cold email, social, growth, needs you) added about 120 tokens as one tool.
+ok(chars / 3.5 < 3150, `every tool fits in about ${Math.round(chars / 3.5)} tokens (was about 4,700)`);
 ok(toOai(all).every((t) => t.function.description.length <= 220 && t.function.description.length > 10), "each tool keeps a short description");
 ok(full > JSON.stringify(toOai(all).map((t) => t.function.description)).length, "descriptions are shortened only for this path");
 
