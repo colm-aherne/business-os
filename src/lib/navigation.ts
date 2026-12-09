@@ -57,7 +57,7 @@ export const primaryNav: NavItem[] = [
     label: "Team tasks",
     description: "Who's doing what: Find work turns everything waiting into tasks and the AI gives each one to the right person.",
     icon: ClipboardCheck,
-    keywords: ["team", "employees", "staff", "tasks", "assign", "work", "to do", "joey", "donnacha", "brian", "delegate"],
+    keywords: ["team", "employees", "staff", "tasks", "assign", "work", "to do", "joey", "kieran", "Donnacha", "delegate"],
     adminOnly: true,
   },
   {
