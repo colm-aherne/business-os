@@ -19,6 +19,7 @@ import { INTERACTION_TYPE_LABEL, contactName } from "@/lib/domain";
 import { formatDate, formatDateTime, formatRelative, todayIn } from "@/lib/format";
 import { EditContactButton } from "../_components/contact-form";
 import { RecentEmails, RecentEmailsSkeleton } from "../_components/recent-emails";
+import { ResearchCard } from "../_components/research-card";
 import { RecordSaleButton, SaleActions } from "../_components/sales-controls";
 import {
   ArchiveContactButton,
@@ -94,6 +95,8 @@ async function ContactDetail({ params, searchParams }: { params: Promise<{ id: s
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="grid content-start gap-6 lg:col-span-2">
+          {canSell && <ResearchCard contactId={contact.id} website={contact.website} firstName={contact.first_name} />}
+
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">

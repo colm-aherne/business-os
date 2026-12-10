@@ -7,6 +7,7 @@ import {
   LayoutGrid,
   LayoutDashboard,
   Megaphone,
+  ScanSearch,
   Send,
   Settings,
   Sparkles,
@@ -26,7 +27,7 @@ export type NavItem = {
   adminOnly?: boolean;
 };
 
-type Route = "/" | "/growth" | "/assistant" | "/crm" | "/inbox" | "/outreach" | "/social" | "/projects" | "/knowledge" | "/analytics" | "/applications" | "/settings" | "/team";
+type Route = "/" | "/growth" | "/assistant" | "/crm" | "/inbox" | "/outreach" | "/research" | "/social" | "/projects" | "/knowledge" | "/analytics" | "/applications" | "/settings" | "/team";
 
 /** The main things Ringly runs on, in the order they're used. */
 export const primaryNav: NavItem[] = [
@@ -66,6 +67,14 @@ export const primaryNav: NavItem[] = [
     description: "Ringly cold email: replies, leads, send queue, scripts, stats and settings across the sending accounts.",
     icon: Send,
     keywords: ["outreach", "ringly", "email", "replies", "leads", "queue", "scripts", "cold"],
+    adminOnly: true,
+  },
+  {
+    href: "/research",
+    label: "Research",
+    description: "Paste a business's website: Business OS reads it and writes a personalised cold email from what it finds.",
+    icon: ScanSearch,
+    keywords: ["research", "personalise", "personalized", "email", "script", "prospect", "website", "lookup", "cold", "write"],
     adminOnly: true,
   },
   {
