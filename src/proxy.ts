@@ -5,7 +5,7 @@ import { isSupabaseConfigured, supabasePublishableKey, supabaseUrl } from "@/lib
 
 // /auth/accept: a team member's setup link, which signs them in itself (also on this computer in owner mode).
 // /api/growth/ingest, /api/cron/growth, /api/cron/cold-email check their own shared secrets (src/lib/growth-server.ts).
-const PUBLIC_PATHS = ["/login", "/auth/callback", "/auth/owner", "/auth/accept", "/api/growth/ingest", "/api/cron/growth", "/api/cron/cold-email"];
+const PUBLIC_PATHS = ["/login", "/auth/callback", "/auth/owner", "/auth/accept", "/api/growth/ingest", "/api/cron/growth", "/api/cron/cold-email","/api/cold-leads/ingest"];
 
 function isPublic(pathname: string) {
   return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
