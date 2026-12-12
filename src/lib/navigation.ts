@@ -40,9 +40,9 @@ export const primaryNav: NavItem[] = [
   {
     href: "/inbox",
     label: "Inbox",
-    description: "One inbox for everything sent to Ringly: emails to every ringly.ie address (colm.aherne@, joey.sharkey@, info@) and the ringly.ie contact form.",
+    description: "One inbox for everything sent to Ringly: emails to every ringly.ie address (from OpenInbox), cold email replies and the ringly.ie contact form.",
     icon: Inbox,
-    keywords: ["ringly.ie", "email", "zoho", "mailbox", "info@", "website", "enquiries", "contact form", "resend", "inbound", "leads", "inbox leads", "website leads"],
+    keywords: ["ringly.ie", "email", "openinbox", "open inbox", "zoho", "mailbox", "info@", "website", "enquiries", "contact form", "resend", "inbound", "leads", "inbox leads", "website leads"],
     adminOnly: true,
   },
   {

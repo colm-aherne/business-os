@@ -1,4 +1,4 @@
-// Which emails in the ringly.ie Zoho mailboxes count as leads. Pure, so the test can run it without a server.
+// Which emails in the ringly.ie mailboxes (OpenInbox, and Zoho before 9 Dec 2026) count as leads. Pure, so the test can run it without a server.
 
 /** Only emails this recent count as waiting on you. */
 export const INBOX_WAITING_DAYS = 30;
@@ -30,6 +30,14 @@ export function isLeadSender(fromEmail: string | null | undefined, own: Readonly
 
 /** "<Zoho account id>.<message id>": both are long numbers. */
 export const INBOX_LEAD_KEY = /^(\d{1,25})\.(\d{1,25})$/;
+
+/** "oi.<OpenInbox message id>": mail that arrived in OpenInbox (since 9 Dec 2026). */
+export const OPENINBOX_LEAD_KEY = /^oi\.(\d{1,15})$/;
+
+export const openInboxLeadKey = (id: number) => `oi.${id}`;
+
+/** Either kind of inbox email key. */
+export const isInboxLeadKey = (key: string) => INBOX_LEAD_KEY.test(key) || OPENINBOX_LEAD_KEY.test(key);
 
 export const inboxLeadKey = (accountId: string, messageId: string) => `${accountId}.${messageId}`;
 

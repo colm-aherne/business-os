@@ -187,10 +187,12 @@ async function myAddresses(token: string, email: string): Promise<(a: string) =>
  * Differs from Ringly's dashboard.mts on purpose: since 16 Nov 2026 (commit 37d07a7, "WhatsApp instead of the phone
  * number") the bot ends with "message me on WhatsApp (link below)" and answers call requests with "Thanks, happy to talk
  * it through.", which the Netlify copy no longer recognises. Both the old and the new wording are matched here, so
- * older threads still read correctly.
+ * older threads still read correctly. Since the 30 Nov 2026 pivot (ringly-outreach c87c6d6) the price and "yes" answers
+ * open differently again ("Good question. It's €…", "Brilliant, thanks. What day and time suits you"); both are matched.
  * The bot's replies are logged only in Apps Script's own storage, which this can't read, so they're recognised by their fixed wording. */
 const BOT_OPENERS = ["No problem at all, I'll come back to you then.", "Thanks, a quick call is the easiest way.", "Thanks, happy to talk it through.",
   "Good question. Building it and testing it costs you nothing", "Brilliant, thanks. I'll build it from your website",
+  "Good question. It's €", "Brilliant, thanks. What day and time suits you",
   "Thanks for getting back to me, that's a fair question.", "Thanks for getting back to me. I'll reply properly shortly."];
 const BOT_CONTACT = /ring me any time on|message me on WhatsApp \(link below\)/;
 export const isBotReply = (body: string) => { const t = String(body || "").replace(/\s+/g, " "); return BOT_CONTACT.test(t) && BOT_OPENERS.some((o) => t.includes(o)); };

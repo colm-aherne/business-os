@@ -4,15 +4,30 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import { logActivity } from "@/lib/activity";
 import { forgetInboxLists, isInboxLeadWaiting, loadInboxLeads } from "@/lib/data/inbox-leads";
-import { INBOX_LEAD_KEY } from "@/lib/inbox-leads";
+import { INBOX_LEAD_KEY, OPENINBOX_LEAD_KEY, isInboxLeadKey } from "@/lib/inbox-leads";
+import { OpenInboxError, openInboxMessage, openInboxText } from "@/lib/integrations/openinbox";
 import { ZohoError, zohoConfigured, type ZohoMessage } from "@/lib/integrations/zoho";
 import { listZohoMailboxes, removeZohoMailbox, zohoFor, zohoUsable } from "@/lib/integrations/zoho-account";
 import { withDismissed } from "@/lib/website-leads";
 import { createContact } from "./crm";
 import { actionContext, adminOnly, failed, type ActionResult } from "./shared";
 
+/** The email behind an inbox lead key, re-read from where it lives. */
+type LeadMail = { mailbox: string; msg: Pick<ZohoMessage, "fromEmail" | "fromName" | "subject" | "receivedAt">; body: string };
+
+async function readOpenInbox(id: number): Promise<LeadMail | ActionResult<never>> {
+  try {
+    const m = await openInboxMessage(id);
+    if (!m) return failed("That email isn't in OpenInbox any more.");
+    const body = await openInboxText(id).catch(() => m.snippet ?? "");
+    return { mailbox: m.sentTo, msg: m, body };
+  } catch (e) {
+    return failed(e instanceof OpenInboxError ? e.message : "Couldn't read that email from OpenInbox.", e as Error);
+  }
+}
+
 /**
- * Adds the sender of a Zoho inbox email to the CRM as a new lead. The email is re-read from Zoho on the server
+ * Adds the sender of an inbox email (OpenInbox or Zoho) to the CRM as a new lead. The email is re-read on the server
  * (nothing the browser sends is trusted but the key), then saved through createContact, so the usual validation,
  * duplicate-email check and activity log all apply.
  */
@@ -20,6 +35,12 @@ export async function addInboxLeadToCrm(key: string): Promise<ActionResult<{ id:
   const { business, supabase } = await actionContext();
   const denied = adminOnly(business);
   if (denied) return denied;
+  const oi = OPENINBOX_LEAD_KEY.exec(key);
+  if (oi) {
+    const r = await readOpenInbox(Number(oi[1]));
+    if ("ok" in r) return r;
+    return saveLead(supabase, business.id, r);
+  }
   const k = INBOX_LEAD_KEY.exec(key);
   if (!k) return failed("Unknown email.");
   if (!zohoConfigured()) return failed("Zoho isn't set up (ZOHO_CLIENT_ID).");
@@ -38,12 +59,20 @@ export async function addInboxLeadToCrm(key: string): Promise<ActionResult<{ id:
   } catch (e) {
     return failed(e instanceof ZohoError ? e.message : "Couldn't read that email from Zoho.", e as Error);
   }
+  return saveLead(supabase, business.id, { mailbox: mailbox.email, msg, body });
+}
+
+async function saveLead(
+  supabase: Awaited<ReturnType<typeof actionContext>>["supabase"],
+  businessId: string,
+  { mailbox: to, msg, body }: LeadMail,
+): Promise<ActionResult<{ id: string }>> {
   if (!msg.fromEmail) return failed("That email has no sender address.");
 
   const { data: stage } = await supabase
     .from("pipeline_stages")
     .select("id")
-    .eq("business_id", business.id)
+    .eq("business_id", businessId)
     .eq("is_won", false)
     .eq("is_lost", false)
     .order("position")
@@ -51,7 +80,7 @@ export async function addInboxLeadToCrm(key: string): Promise<ActionResult<{ id:
     .maybeSingle();
 
   const when = new Date(msg.receivedAt).toLocaleString("en-IE", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Dublin" });
-  const notes = [`Emailed ${mailbox.email}, ${when}.`, `Subject: ${msg.subject ?? "(none)"}`, "", body || "(no message)"].join("\n").slice(0, 10000);
+  const notes = [`Emailed ${to}, ${when}.`, `Subject: ${msg.subject ?? "(none)"}`, "", body || "(no message)"].join("\n").slice(0, 10000);
   const [first, ...rest] = (msg.fromName ?? "").split(/\s+/).filter(Boolean);
   const domain = msg.fromEmail.split("@")[1] ?? "";
   const freeMail = /^(gmail|googlemail|hotmail|outlook|live|yahoo|icloud|me|eircom|aol|protonmail)\./i.test(domain);
@@ -63,7 +92,7 @@ export async function addInboxLeadToCrm(key: string): Promise<ActionResult<{ id:
   put("email", z.email().safeParse(msg.fromEmail).success ? msg.fromEmail.slice(0, 200) : null);
   put("website", freeMail || !domain ? null : `https://${domain}`.slice(0, 200));
   put("contact_type", "lead");
-  put("lead_source", `Email to ${mailbox.email}`.slice(0, 120));
+  put("lead_source", `Email to ${to}`.slice(0, 120));
   put("priority", "high");
   put("tags", "email");
   put("stage_id", stage?.id ? String(stage.id) : null);
@@ -83,7 +112,7 @@ export async function setInboxLeadDismissed(key: string, dismissed: boolean): Pr
   const { user, business, supabase } = await actionContext();
   const denied = adminOnly(business);
   if (denied) return denied;
-  if (!INBOX_LEAD_KEY.test(key)) return failed("Unknown email.");
+  if (!isInboxLeadKey(key)) return failed("Unknown email.");
 
   const { data, error } = await supabase.from("businesses").select("settings").eq("id", business.id).single();
   if (error) return failed("We couldn't update this lead.", error);

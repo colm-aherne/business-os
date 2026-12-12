@@ -98,30 +98,32 @@ ok(["autoSender", "autoAutoReply", "autoSignalFinder", "autoTradeList", "automat
 ok(!handlers.includes("autoLeadFinder"), "an automation missing from this copy gets no trigger");
 ok(A.trig.find((t) => t.h === "autoSender").spec === "every 10m" && A.trig.find((t) => t.h === "autoSignalFinder").spec === "every 1d at 6h", "schedules match the old install functions");
 ok(A.trig.find((t) => t.h === "automationControlTick").spec === "every 5m", "requests are checked every 5 minutes");
-ok(A.props.get("auto-off-signalFinder") === "1" && A.props.get("auto-off-tradeList") === "1" && !A.props.has("auto-off-sender") && !A.props.has("auto-off-autoReply"), "what was on stays on; what wasn't installed starts off");
+// v3: each account's own switch, '1' off and '0' on (the old shared auto-off-<id> keys are left alone).
+const sw = (id) => A.props.get(`auto-off-${id}-a@ringly.ie`);
+ok(sw("signalFinder") === "1" && sw("tradeList") === "1" && sw("sender") === "0" && sw("autoReply") === "0" && !A.props.has("auto-off-sender"), "what was on stays on; what wasn't installed starts off");
 const stateRows = () => tabs.get(STATE).slice(1);
 ok(stateRows().filter((r) => r[0] === "a@ringly.ie").length === 6 && tabs.get(STATE)[0][0] === "account", "the state tab gets a header and one row per automation (the social autopilot too)");
 ok(stateRows().find((r) => r[0] === "a@ringly.ie" && r[1] === "socialAutopilot")[2] === "no", "a copy without the social autopilot says so");
 A.run("automationsInstall");
-ok(A.trig.filter((t) => t.h === "autoSender").length === 1 && A.props.get("auto-off-signalFinder") === "1", "installing again doesn't duplicate triggers or reset switches");
+ok(A.trig.filter((t) => t.h === "autoSender").length === 1 && sw("signalFinder") === "1" && sw("sender") === "0", "installing again doesn't duplicate triggers or reset switches");
 ok(stateRows().filter((r) => r[0] === "a@ringly.ie").length === 6, "and doesn't duplicate state rows");
 
 /* ---- the switch ---- */
 reset(A);
 A.run("autoSender");
 ok(ran(A, "tick"), "an automation that's on runs");
-ok(JSON.parse(A.props.get("auto-last-sender")).summary === "Today: 3 of 40 emails sent.", "its last log line is kept as the summary");
+ok(JSON.parse(A.props.get("auto-last-sender-a@ringly.ie")).summary === "Today: 3 of 40 emails sent.", "its last log line is kept as the summary");
 reset(A);
-A.props.set("auto-off-sender", "1");
+A.props.set("auto-off-sender-a@ringly.ie", "1");
 A.run("autoSender");
 ok(!ran(A, "tick") && ran(A, "maybeSendDigest_") && ran(A, "shareInbox_"), "with sending off, the morning email and All inboxes still run, but nothing sends");
-A.props.delete("auto-off-sender");
+A.props.delete("auto-off-sender-a@ringly.ie");
 reset(A);
 A.run("autoSignalFinder");
 ok(!ran(A, "signalFinderDaily"), "an automation that's off doesn't run");
-A.props.delete("auto-off-tradeList");
+A.props.delete("auto-off-tradeList-a@ringly.ie");
 A.run("autoTradeList");
-const tl = JSON.parse(A.props.get("auto-last-tradeList"));
+const tl = JSON.parse(A.props.get("auto-last-tradeList-a@ringly.ie"));
 ok(tl.ok === false && /busy/.test(tl.error), "a failure is recorded with its message, not thrown");
 
 /* ---- requests from Business OS ---- */
@@ -142,7 +144,7 @@ reqRow("r9", "a@ringly.ie", "leadFinder", "run_now");
 reset(A);
 A.run("automationControlTick");
 const byId = (id) => tabs.get(REQ).find((r) => r[0] === id);
-ok(byId("r1")[6] === "done" && A.props.get("auto-off-autoReply") === "1", "disable turns it off");
+ok(byId("r1")[6] === "done" && A.props.get("auto-off-autoReply-a@ringly.ie") === "1", "disable turns it off");
 ok(byId("r2")[6] === "done" && /Dry run: nothing was sent or changed/.test(byId("r2")[9]) && /Would draft 25/.test(byId("r2")[9]) && !ran(A, "tradeListDaily"), "a dry run returns its log and never runs the real thing");
 ok(byId("r3")[6] === "failed" && /turned off/.test(byId("r3")[9]) && !ran(A, "signalFinderDaily"), "run now refuses an automation that's off");
 ok(byId("r4")[6] === "done" && ran(A, "tick") && /3 of 40/.test(byId("r4")[9]), "run now runs one check and reports what it did");

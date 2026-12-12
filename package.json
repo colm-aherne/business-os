@@ -14,6 +14,7 @@
     "test:gmail": "node test/integrations/gmail.test.mjs",
     "test:resend": "node test/integrations/resend.test.mjs",
     "test:zoho": "node test/integrations/zoho.test.mjs",
+    "test:openinbox": "node test/integrations/openinbox.test.mjs",
     "test:needs-you": "node test/needs-you.test.mjs",
     "test:team": "node test/team-tasks.test.mjs",
     "test:analytics": "node test/analytics.test.mjs",

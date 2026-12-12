@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { ZohoError, type ZohoMessage } from "@/lib/integrations/zoho";
+import { ZohoError } from "@/lib/integrations/zoho";
+import { OpenInboxError, openInboxConfigured, openInboxMessages, openInboxText } from "@/lib/integrations/openinbox";
 import { listZohoMailboxes, zohoFor, zohoTokenFor, zohoUsable, type ZohoMailbox } from "@/lib/integrations/zoho-account";
 import { zohoMailHost } from "@/lib/integrations/zoho";
 import { zohoSender, type ZohoSender } from "@/lib/integrations/zoho-send";
@@ -15,7 +16,8 @@ import { classifyReply_, TRADE_SHEET_ID } from "./ported";
  * Ringly's cold email from ringly.ie Zoho mailboxes (7 Dec 2026). The one place Ringly Manager sends email on its own.
  *
  * A tick (/api/cron/cold-email, every 15 minutes from GitHub Actions) does, for each mailbox that is switched on:
- *   1. reads its Zoho Inbox: replies stop the sequence (and are sorted into interested / not interested / replied),
+ *   1. reads its replies, from OpenInbox (where ringly.ie mail arrives since 9 Dec 2026) and its Zoho Inbox (Zoho's own
+ *      bounce notices, and anything from before): replies stop the sequence (and are sorted into interested / not interested / replied),
  *      bounces mark the address bounced; more than 5% bounced over the last 7 days switches the mailbox off;
  *   2. inside weekdays 09:30–16:30 Dublin, at most ONE email, and only if the mailbox is under today's limit
  *      (warm-up: 5, 10, 15 a day over three weeks, then its own limit) and 12 minutes have passed since its last one:
@@ -112,8 +114,41 @@ export type TickResult = { sender: string; did: string };
 
 const STATUS_FOR: Record<string, string> = { yes: "interested", no: "not_interested", maybe: "replied" };
 
-/** Reads the mailbox's Inbox for replies and bounces to its cold emails. Returns what changed. */
-async function readReplies(db: SupabaseClient, businessId: string, s: ColdSender, sends: ColdSendRow[], inbox: ZohoMessage[], read: ReturnType<typeof zohoFor>): Promise<string[]> {
+/** One received email, from OpenInbox or Zoho; `content` reads its whole body when the preview isn't enough. */
+export type ReplyMail = { fromEmail: string | null; subject: string | null; summary: string | null; receivedAt: string; content: () => Promise<string> };
+
+/** How far back OpenInbox is read for replies (follow-ups end on day 10). */
+const REPLY_LOOKBACK_MS = 21 * 864e5;
+
+/** The mailbox's received mail from both places. OpenInbox trouble is reported but doesn't stop Zoho sending. */
+async function receivedMail(db: SupabaseClient, businessId: string, s: ColdSender, now: number, say: (did: string) => void): Promise<ReplyMail[]> {
+  const m = s.mailbox!;
+  const read = zohoFor(db, businessId, m);
+  const zoho = (await read.inbox(m.accountId, m.inboxFolderId, 100)).map((x) => ({
+    fromEmail: x.fromEmail,
+    subject: x.subject,
+    summary: x.summary,
+    receivedAt: x.receivedAt,
+    content: () => read.content(m.accountId, x.folderId, x.messageId),
+  }));
+  if (!openInboxConfigured()) return zoho;
+  try {
+    const open = (await openInboxMessages({ to: [s.email], since: now - REPLY_LOOKBACK_MS, limit: 300 })).map((x) => ({
+      fromEmail: x.fromEmail,
+      subject: x.subject,
+      summary: x.snippet,
+      receivedAt: x.receivedAt,
+      content: () => openInboxText(x.id),
+    }));
+    return [...open, ...zoho];
+  } catch (e) {
+    say(`Couldn't read OpenInbox for replies: ${e instanceof OpenInboxError ? e.message : (e as Error).message}`);
+    return zoho;
+  }
+}
+
+/** Reads the mailbox's received mail for replies and bounces to its cold emails. Returns what changed. */
+export async function readReplies(db: SupabaseClient, s: Pick<ColdSender, "email">, sends: ColdSendRow[], inbox: ReplyMail[]): Promise<string[]> {
   const open = sends.filter((x) => x.status === "active" || x.status === "done");
   if (!open.length) return [];
   const byEmail = new Map(open.map((x) => [x.lead_email, x]));
@@ -125,7 +160,7 @@ async function readReplies(db: SupabaseClient, businessId: string, s: ColdSender
       // The bounced address is in the body, not the sender line.
       let text = `${m.subject ?? ""} ${m.summary ?? ""}`;
       if (!open.some((x) => text.toLowerCase().includes(x.lead_email))) {
-        text = await read.content(s.mailbox!.accountId, m.folderId, m.messageId).catch(() => text);
+        text = await m.content().catch(() => text);
       }
       const hit = open.find((x) => text.toLowerCase().includes(x.lead_email) && Date.parse(m.receivedAt) > Date.parse(x.first_sent_at));
       if (hit && hit.status !== "bounced") {
@@ -179,9 +214,8 @@ export async function coldTick(db: SupabaseClient, businessId: string, opts: { n
     }
     const mine = sends.filter((x) => x.sender === s.email);
     try {
-      const read = zohoFor(db, businessId, m);
-      const inbox = await read.inbox(m.accountId, m.inboxFolderId, 100);
-      const notes = await readReplies(db, businessId, s, mine, inbox, read);
+      const inbox = await receivedMail(db, businessId, s, now, say);
+      const notes = await readReplies(db, s, mine, inbox);
       notes.forEach(say);
       const paused = await bounceGuard(db, businessId, s, mine, now);
       if (paused) { say(paused); continue; }

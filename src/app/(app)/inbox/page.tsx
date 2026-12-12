@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { CircleAlert, Mail, PlugZap } from "lucide-react";
+import { CircleAlert, ExternalLink, Mail, PlugZap } from "lucide-react";
 import { ListSkeleton } from "@/components/list-skeleton";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,7 @@ import { requireAdmin } from "@/lib/auth/dal";
 import { loadInboxLeads, type InboxMailboxView } from "@/lib/data/inbox-leads";
 import { loadWebsiteLeads } from "@/lib/data/website-leads";
 import { formatDate } from "@/lib/format";
+import { openInboxUrl } from "@/lib/integrations/openinbox";
 import { ZOHO_EXPECTED_MAILBOXES } from "@/lib/integrations/zoho-account";
 import { coldEmailReplies } from "@/lib/ringly/needs-you";
 import { createClient } from "@/lib/supabase/server";
@@ -23,8 +24,8 @@ const FORM = "Website form";
 const REPLIES = "Cold email replies";
 
 /**
- * One inbox for everything sent to Ringly: emails to the ringly.ie Zoho mailboxes (colm.aherne@, joey.sharkey@,
- * info@), the ringly.ie contact form (read back from Resend) and replies to Ringly's cold emails (read from each sending
+ * One inbox for everything sent to Ringly: emails to every ringly.ie address (from OpenInbox since 9 Dec 2026, plus the
+ * older mail in the Zoho mailboxes still connected), the ringly.ie contact form (read back from Resend) and replies to Ringly's cold emails (read from each sending
  * account's Outreach sheet). Each keeps its own "Add to Leads"; replies are worked (and marked "no") in Cold email.
  */
 export default function InboxPage() {
@@ -77,13 +78,13 @@ async function Inbox() {
         unread: l.unread,
         count: l.count,
         to: l.mailboxes,
-        openUrl: l.zohoUrl,
+        openUrl: l.url,
         contactId: l.contactId,
         dismissed: l.dismissed,
       });
     }
   } else if (mail.state === "not_configured") {
-    problems.push("Zoho isn't set up yet (ZOHO_CLIENT_ID and ZOHO_CLIENT_SECRET), so ringly.ie emails can't be read.");
+    problems.push("OpenInbox isn't linked yet (OPENINBOX_API_KEY), so ringly.ie emails can't be read.");
   } else {
     problems.push(`Mailboxes: ${mail.message}`);
   }
@@ -159,8 +160,11 @@ async function Inbox() {
   items.sort((a, b) => b.receivedAt.localeCompare(a.receivedAt));
 
   const mailboxes = mail.state === "ok" ? mail.mailboxes : [];
+  const openInbox = mail.state === "ok" ? mail.openInbox : null;
   const connected = mailboxes.filter((m) => m.status !== "disconnected").map((m) => m.email);
-  const sources = [...new Set([...ZOHO_EXPECTED_MAILBOXES, ...connected])].filter((e) => connected.includes(e)).concat(FORM, REPLIES);
+  const addresses = [...new Set([...(openInbox?.addresses ?? []), ...connected])].sort();
+  const sources = addresses.concat(FORM, REPLIES);
+  const readCount = mail.state === "ok" ? (openInbox?.read ?? 0) + mail.mailboxes.reduce((n, m) => n + (m.read ?? 0), 0) : 0;
 
   return (
     <div className="grid gap-6">
@@ -177,22 +181,47 @@ async function Inbox() {
       <InboxList items={items} sources={sources} timeZone={business.timezone} />
       {mail.state === "ok" && (
         <p className="-mt-2 text-xs text-muted-foreground">
-          Read the newest {mail.mailboxes.reduce((n, m) => n + (m.read ?? 0), 0)} emails from {connected.length}{" "}
-          {connected.length === 1 ? "mailbox" : "mailboxes"}
-          {mail.hidden > 0 && `; ${mail.hidden} from yourselves, Zoho, newsletters or alerts were left out`}.
+          Read the newest {readCount} emails
+          {openInbox ? " from OpenInbox" : ""}
+          {connected.length > 0 && `${openInbox ? " and" : " from"} ${connected.length} Zoho ${connected.length === 1 ? "mailbox" : "mailboxes"}`}
+          {mail.hidden > 0 && `; ${mail.hidden} from yourselves, newsletters or alerts were left out`}.
         </p>
       )}
-      {mail.state !== "not_configured" && <Mailboxes mailboxes={mailboxes} />}
+      {openInbox && <OpenInboxCard addresses={openInbox.addresses} />}
+      {mail.state !== "not_configured" && (!openInbox || connected.length > 0) && <Mailboxes mailboxes={mailboxes} old={!!openInbox} />}
     </div>
   );
 }
 
-/** Each ringly.ie mailbox: connected ones with their state, and the rest with a Connect button. Open while any is missing. */
-function Mailboxes({ mailboxes }: { mailboxes: InboxMailboxView[] }) {
+/** Where ringly.ie mail lives now, with a way into it. */
+function OpenInboxCard({ addresses }: { addresses: string[] }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3">
+      <span className="text-sm">
+        <span className="font-semibold">OpenInbox</span>{" "}
+        <span className="text-muted-foreground">
+          · every ringly.ie mailbox{addresses.length > 0 && ` (${addresses.join(", ")})`}
+        </span>
+      </span>
+      <Button asChild size="sm" variant="outline">
+        <a href={openInboxUrl()} target="_blank" rel="noreferrer">
+          <ExternalLink aria-hidden />
+          Open inbox
+        </a>
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * Each Zoho mailbox: connected ones with their state, and the rest with a Connect button. Open while any is missing.
+ * With OpenInbox linked (`old`), Zoho only holds the mail from before 9 Dec 2026, so no Connect buttons.
+ */
+function Mailboxes({ mailboxes, old }: { mailboxes: InboxMailboxView[]; old?: boolean }) {
   const known = new Map(mailboxes.map((m) => [m.email, m]));
   const rows: (InboxMailboxView | { email: string; status: "disconnected"; lastError: null; connectedAt: null; read: null })[] = [
     ...mailboxes,
-    ...ZOHO_EXPECTED_MAILBOXES.filter((e) => !known.has(e)).map((email) => ({
+    ...(old ? [] : ZOHO_EXPECTED_MAILBOXES).filter((e) => !known.has(e)).map((email) => ({
       email,
       status: "disconnected" as const,
       lastError: null,
@@ -207,17 +236,19 @@ function Mailboxes({ mailboxes }: { mailboxes: InboxMailboxView[] }) {
     <details open={missing > 0} className="group rounded-xl border bg-card">
       <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 px-4 py-3 select-none [&::-webkit-details-marker]:hidden">
         <span className="text-sm font-semibold">
-          ringly.ie mailboxes{" "}
+          {old ? "Zoho (mail from before 9 Dec)" : "ringly.ie mailboxes"}{" "}
           <span className={missing ? "font-normal text-warning" : "font-normal text-muted-foreground"}>
             · {live} of {rows.length} connected
           </span>
         </span>
-        <Button asChild size="sm" variant={missing ? "default" : "outline"}>
-          <a href="/api/integrations/zoho/connect">
-            <PlugZap aria-hidden />
-            Connect a mailbox
-          </a>
-        </Button>
+        {!old && (
+          <Button asChild size="sm" variant={missing ? "default" : "outline"}>
+            <a href="/api/integrations/zoho/connect">
+              <PlugZap aria-hidden />
+              Connect a mailbox
+            </a>
+          </Button>
+        )}
       </summary>
       <ul className="divide-y border-t">
         {rows.map((m) => (
