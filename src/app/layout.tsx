@@ -18,11 +18,15 @@ export const metadata: Metadata = {
   title: { default: "Ringly Manager", template: "%s · Ringly Manager" },
   description: "Run Ringly: leads, cold email, growth and sales in one place.",
   robots: { index: false, follow: false },
+  // Opens full screen when added to an iPhone home screen.
+  appleWebApp: { capable: true, title: "Ringly", statusBarStyle: "black-translucent" },
 };
 
 export const viewport: Viewport = {
   themeColor: "#12262d",
   colorScheme: "dark",
+  // Lets the app draw under the iPhone notch; the shell pads itself with safe-area insets.
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

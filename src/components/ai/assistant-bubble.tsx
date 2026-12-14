@@ -63,7 +63,7 @@ export function AssistantBubble({ available, providerLabel }: { available: boole
         aria-hidden={!open}
         inert={!open}
         className={cn(
-          "fixed bottom-20 left-4 z-40 flex h-[min(38rem,calc(100svh-7rem))] w-[min(26rem,calc(100vw-2rem))] origin-bottom-left flex-col overflow-hidden rounded-2xl border bg-background shadow-2xl transition-[opacity,transform] duration-200 motion-reduce:transition-none",
+          "fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-4 z-40 flex h-[min(38rem,calc(100svh-7rem))] w-[min(26rem,calc(100vw-2rem))] origin-bottom-left flex-col overflow-hidden rounded-2xl border bg-background shadow-2xl transition-[opacity,transform] duration-200 motion-reduce:transition-none",
           left,
           open ? "scale-100 opacity-100" : "pointer-events-none scale-95 opacity-0",
         )}
@@ -120,7 +120,7 @@ export function AssistantBubble({ available, providerLabel }: { available: boole
         aria-expanded={open}
         aria-label={open ? "Close Ringly AI" : "Ask Ringly AI"}
         className={cn(
-          "fixed bottom-4 left-4 z-40 flex size-13 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg ring-4 ring-background transition-transform hover:scale-105 focus-visible:ring-ring focus-visible:outline-none motion-reduce:transition-none",
+          "fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] left-4 z-40 flex size-13 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg ring-4 ring-background transition-transform hover:scale-105 focus-visible:ring-ring focus-visible:outline-none motion-reduce:transition-none",
           left,
         )}
       >
