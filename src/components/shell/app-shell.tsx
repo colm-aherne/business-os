@@ -119,7 +119,7 @@ export function AppShell({
 
         {/* Mobile navigation */}
         <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-          <SheetContent side="left" className="w-72 gap-0 bg-sidebar p-0" showCloseButton={false}>
+          <SheetContent side="left" className="w-72 gap-0 bg-sidebar p-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]" showCloseButton={false}>
             <SheetTitle className="sr-only">Navigation</SheetTitle>
             <SheetDescription className="sr-only">Move between Ringly Manager applications</SheetDescription>
             <ShellContext value={expandedShell}>
@@ -132,7 +132,7 @@ export function AppShell({
         </Sheet>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background px-3 md:px-6">
+          <header className="sticky top-0 z-30 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center pt-[env(safe-area-inset-top)] gap-2 border-b bg-background px-3 md:px-6">
             <Button
               variant="ghost"
               size="icon"
@@ -171,7 +171,7 @@ export function AppShell({
             </div>
           </header>
 
-          <main id="main" tabIndex={-1} className="flex-1 px-4 py-6 outline-none md:px-8 md:py-8">
+          <main id="main" tabIndex={-1} className="flex-1 px-4 py-6 pb-[calc(6rem+env(safe-area-inset-bottom))] outline-none md:px-8 md:py-8">
             <div className="mx-auto w-full max-w-6xl">{children}</div>
           </main>
         </div>
