@@ -12,7 +12,7 @@ import { formatDateTime, formatRelative } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { AddToCrmButton, DismissLeadButton } from "./lead-buttons";
 
-/** One person in the inbox: an email to a ringly.ie mailbox (Zoho), a ringly.ie contact-form enquiry (Resend) or a
+/** One person in the inbox: an email to a ringly.ie mailbox (OpenInbox, or Zoho before 9 Dec 2026), a ringly.ie contact-form enquiry (Resend) or a
  *  reply to a cold email (the sending account's Outreach sheet). */
 export type InboxItem = {
   key: string;
@@ -229,7 +229,7 @@ function Row({ item, timeZone }: { item: InboxItem; timeZone: string }) {
               rel="noopener noreferrer"
               className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
             >
-              {isReply ? "Gmail" : "Zoho"}
+              {isReply ? "Gmail" : item.key.startsWith("oi.") ? "OpenInbox" : "Zoho"}
               <ExternalLink className="size-3.5" aria-hidden />
             </a>
           )}

@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ZohoError } from "@/lib/integrations/zoho";
-import { OpenInboxError, openInboxConfigured, openInboxMessages, openInboxText } from "@/lib/integrations/openinbox";
+import { OPENINBOX_MAX, OpenInboxError, openInboxMessages, openInboxText } from "@/lib/integrations/openinbox";
 import { listZohoMailboxes, zohoFor, zohoTokenFor, zohoUsable, type ZohoMailbox } from "@/lib/integrations/zoho-account";
 import { zohoMailHost } from "@/lib/integrations/zoho";
 import { zohoSender, type ZohoSender } from "@/lib/integrations/zoho-send";
@@ -15,10 +15,12 @@ import { classifyReply_, TRADE_SHEET_ID } from "./ported";
 /*
  * Ringly's cold email from ringly.ie Zoho mailboxes (7 Dec 2026). The one place Ringly Manager sends email on its own.
  *
- * A tick (/api/cron/cold-email, every 15 minutes from GitHub Actions) does, for each mailbox that is switched on:
+ * A tick (/api/cron/cold-email, from GitHub Actions) does, for each mailbox (one that's switched off only gets step 1,
+ * so a reply that came while it was off still stops that lead's follow-ups when it's switched back on):
  *   1. reads its replies, from OpenInbox (where ringly.ie mail arrives since 9 Dec 2026) and its Zoho Inbox (Zoho's own
  *      bounce notices, and anything from before): replies stop the sequence (and are sorted into interested / not interested / replied),
- *      bounces mark the address bounced; more than 5% bounced over the last 7 days switches the mailbox off;
+ *      bounces mark the address bounced; more than 5% bounced over the last 7 days switches the mailbox off. If either
+ *      place can't be read, nothing is sent this tick: a reply could be sitting there unseen;
  *   2. inside weekdays 09:30–16:30 Dublin, at most ONE email, and only if the mailbox is under today's limit
  *      (warm-up: 5, 10, 15 a day over three weeks, then its own limit) and 12 minutes have passed since its last one:
  *      a follow-up that's due (step 2 on day 3, step 3 on day 10, as replies in the same thread), else the next free
@@ -117,38 +119,49 @@ const STATUS_FOR: Record<string, string> = { yes: "interested", no: "not_interes
 /** One received email, from OpenInbox or Zoho; `content` reads its whole body when the preview isn't enough. */
 export type ReplyMail = { fromEmail: string | null; subject: string | null; summary: string | null; receivedAt: string; content: () => Promise<string> };
 
-/** How far back OpenInbox is read for replies (follow-ups end on day 10). */
+/** OpenInbox is read at least this far back, and further when a lead still waiting on a follow-up is older. */
 const REPLY_LOOKBACK_MS = 21 * 864e5;
 
-/** The mailbox's received mail from both places. OpenInbox trouble is reported but doesn't stop Zoho sending. */
-async function receivedMail(db: SupabaseClient, businessId: string, s: ColdSender, now: number, say: (did: string) => void): Promise<ReplyMail[]> {
-  const m = s.mailbox!;
-  const read = zohoFor(db, businessId, m);
-  const zoho = (await read.inbox(m.accountId, m.inboxFolderId, 100)).map((x) => ({
-    fromEmail: x.fromEmail,
-    subject: x.subject,
-    summary: x.summary,
-    receivedAt: x.receivedAt,
-    content: () => read.content(m.accountId, x.folderId, x.messageId),
-  }));
-  if (!openInboxConfigured()) return zoho;
-  try {
-    const open = (await openInboxMessages({ to: [s.email], since: now - REPLY_LOOKBACK_MS, limit: 300 })).map((x) => ({
+/**
+ * The mailbox's received mail from both places, deleted OpenInbox mail included. One place failing doesn't lose the
+ * other's replies, but `problem` is set and nothing may be sent: someone who already replied could get a follow-up.
+ */
+async function receivedMail(db: SupabaseClient, businessId: string, s: ColdSender, sends: ColdSendRow[], now: number) {
+  const waiting = sends.filter((x) => x.status === "active").map((x) => Date.parse(x.first_sent_at));
+  const since = Math.min(now - REPLY_LOOKBACK_MS, ...waiting);
+  const openInbox = async (): Promise<ReplyMail[]> =>
+    (await openInboxMessages({ to: [s.email], since, limit: OPENINBOX_MAX, trash: true })).map((x) => ({
       fromEmail: x.fromEmail,
       subject: x.subject,
       summary: x.snippet,
       receivedAt: x.receivedAt,
       content: () => openInboxText(x.id),
     }));
-    return [...open, ...zoho];
-  } catch (e) {
-    say(`Couldn't read OpenInbox for replies: ${e instanceof OpenInboxError ? e.message : (e as Error).message}`);
-    return zoho;
-  }
+  const zohoInbox = async (): Promise<ReplyMail[]> => {
+    const m = s.mailbox;
+    if (!m || !zohoUsable(m)) return [];
+    const read = zohoFor(db, businessId, m);
+    return (await read.inbox(m.accountId, m.inboxFolderId, 100)).map((x) => ({
+      fromEmail: x.fromEmail,
+      subject: x.subject,
+      summary: x.summary,
+      receivedAt: x.receivedAt,
+      content: () => read.content(m.accountId, x.folderId, x.messageId),
+    }));
+  };
+  const [open, zoho] = await Promise.allSettled([openInbox(), zohoInbox()]);
+  const openMail = open.status === "fulfilled" ? open.value : [];
+  const zohoMail = zoho.status === "fulfilled" ? zoho.value : [];
+  let problem: Error | null = null;
+  // Zoho's own error goes first: an expired key also switches the mailbox off.
+  if (zoho.status === "rejected") problem = zoho.reason as Error;
+  else if (open.status === "rejected") problem = open.reason as Error;
+  else if (openMail.length >= OPENINBOX_MAX) problem = new OpenInboxError(`OpenInbox has over ${OPENINBOX_MAX} emails to check, so older replies could be missed.`);
+  return { mail: [...openMail, ...zohoMail], problem, read: `Read ${openMail.length} emails from OpenInbox and ${zohoMail.length} from Zoho.` };
 }
 
-/** Reads the mailbox's received mail for replies and bounces to its cold emails. Returns what changed. */
-export async function readReplies(db: SupabaseClient, s: Pick<ColdSender, "email">, sends: ColdSendRow[], inbox: ReplyMail[]): Promise<string[]> {
+/** Reads the mailbox's received mail for replies and bounces to its cold emails. Returns what changed (`dry`: saves nothing). */
+export async function readReplies(db: SupabaseClient, s: Pick<ColdSender, "email">, sends: ColdSendRow[], inbox: ReplyMail[], dry?: boolean): Promise<string[]> {
   const open = sends.filter((x) => x.status === "active" || x.status === "done");
   if (!open.length) return [];
   const byEmail = new Map(open.map((x) => [x.lead_email, x]));
@@ -164,7 +177,7 @@ export async function readReplies(db: SupabaseClient, s: Pick<ColdSender, "email
       }
       const hit = open.find((x) => text.toLowerCase().includes(x.lead_email) && Date.parse(m.receivedAt) > Date.parse(x.first_sent_at));
       if (hit && hit.status !== "bounced") {
-        await db.from("cold_sends").update({ status: "bounced", reply_at: m.receivedAt }).eq("id", hit.id);
+        if (!dry) await db.from("cold_sends").update({ status: "bounced", reply_at: m.receivedAt }).eq("id", hit.id);
         hit.status = "bounced";
         notes.push(`${hit.lead_email} bounced`);
       }
@@ -175,7 +188,7 @@ export async function readReplies(db: SupabaseClient, s: Pick<ColdSender, "email
     const kind = classifyReply_(m.summary ?? "", m.subject ?? "", false);
     if (kind === "auto") continue; // out of office: the sequence carries on
     const status = STATUS_FOR[kind] ?? "replied";
-    await db.from("cold_sends").update({ status, reply_at: m.receivedAt, reply_snippet: (m.summary ?? "").slice(0, 500) }).eq("id", send.id);
+    if (!dry) await db.from("cold_sends").update({ status, reply_at: m.receivedAt, reply_snippet: (m.summary ?? "").slice(0, 500) }).eq("id", send.id);
     send.status = status;
     send.reply_at = m.receivedAt;
     notes.push(`${send.business_name} replied (${status.replace("_", " ")})`);
@@ -184,19 +197,19 @@ export async function readReplies(db: SupabaseClient, s: Pick<ColdSender, "email
 }
 
 /** Switches a mailbox off when more than 5% of its last 7 days' emails bounced (at least 10 sent). */
-async function bounceGuard(db: SupabaseClient, businessId: string, s: ColdSender, sends: ColdSendRow[], now: number): Promise<string | null> {
+async function bounceGuard(db: SupabaseClient, businessId: string, s: ColdSender, sends: ColdSendRow[], now: number, dry?: boolean): Promise<string | null> {
   const week = sends.filter((x) => Date.parse(x.first_sent_at) > now - 7 * 864e5);
   const bounced = week.filter((x) => x.status === "bounced").length;
   if (week.length < 10 || bounced / week.length <= 0.05) return null;
   const why = `Switched off: ${bounced} of the last ${week.length} emails bounced (over 5%). Clean the list, then switch it back on.`;
-  await db.from("cold_senders").update({ sending_on: false, paused_reason: why }).eq("business_id", businessId).eq("email", s.email);
+  if (!dry) await db.from("cold_senders").update({ sending_on: false, paused_reason: why }).eq("business_id", businessId).eq("email", s.email);
   return why;
 }
 
 export async function coldTick(db: SupabaseClient, businessId: string, opts: { now?: number; dry?: boolean } = {}): Promise<TickResult[]> {
   const now = opts.now ?? Date.now();
   const today = dublin(now).day;
-  const senders = (await listColdSenders(db, businessId)).filter((s) => s.sendingOn);
+  const senders = await listColdSenders(db, businessId);
   if (!senders.length) return [];
   const sheet = masterLeads(db, businessId);
   const { data: allSends, error } = await db.from("cold_sends").select("*").eq("business_id", businessId);
@@ -208,16 +221,22 @@ export async function coldTick(db: SupabaseClient, businessId: string, opts: { n
   for (const s of senders) {
     const say = (did: string) => out.push({ sender: s.email, did });
     const m = s.mailbox;
-    if (!m || !zohoUsable(m) || !m.canSend) {
-      say("Not connected as a sender: reconnect it in Accounts.");
-      continue;
-    }
     const mine = sends.filter((x) => x.sender === s.email);
     try {
-      const inbox = await receivedMail(db, businessId, s, now, say);
-      const notes = await readReplies(db, s, mine, inbox);
-      notes.forEach(say);
-      const paused = await bounceGuard(db, businessId, s, mine, now);
+      const got = await receivedMail(db, businessId, s, mine, now);
+      if (opts.dry) say(got.read);
+      (await readReplies(db, s, mine, got.mail, opts.dry)).forEach((n) => say(opts.dry ? `Would record: ${n}. No more emails to them.` : n));
+      if (!s.sendingOn) {
+        if (got.problem) say(`Couldn't read every reply: ${got.problem.message}`);
+        say("Switched off: not sending.");
+        continue;
+      }
+      if (!m || !zohoUsable(m) || !m.canSend) {
+        say("Not connected as a sender: reconnect it in Accounts.");
+        continue;
+      }
+      if (got.problem) throw got.problem;
+      const paused = await bounceGuard(db, businessId, s, mine, now, opts.dry);
       if (paused) { say(paused); continue; }
 
       if (!inWindow(now)) { say("Outside the sending window (weekdays 09:30–16:30)."); continue; }
@@ -239,7 +258,7 @@ export async function coldTick(db: SupabaseClient, businessId: string, opts: { n
     } catch (e) {
       const msg = e instanceof ZohoError ? e.message : (e as Error).message;
       say(`Stopped: ${msg}`);
-      if (e instanceof ZohoError && (e.kind === "expired" || e.kind === "permission")) {
+      if (!opts.dry && e instanceof ZohoError && (e.kind === "expired" || e.kind === "permission")) {
         await db.from("cold_senders").update({ sending_on: false, paused_reason: msg }).eq("business_id", businessId).eq("email", s.email);
       }
     }

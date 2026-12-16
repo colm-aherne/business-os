@@ -4,10 +4,10 @@ import { coldTick } from "@/lib/ringly/cold-sender";
 import { adminConfigured, createAdminClient } from "@/lib/supabase/admin";
 
 /**
- * One tick of the Zoho cold email sender (src/lib/ringly/cold-sender.ts): reads replies, then sends at most one
- * email per switched-on mailbox. Called every 15 minutes on weekdays by GitHub Actions
+ * One tick of the Zoho cold email sender (src/lib/ringly/cold-sender.ts): reads every mailbox's replies, then sends at
+ * most one email per switched-on mailbox. Called on weekdays by GitHub Actions
  * (ringly-social/.github/workflows/cold-email.yml) with `Authorization: Bearer <CRON_SECRET>`; nothing else gets in.
- * ?dry=1 shows what it would send without sending or claiming anything.
+ * ?dry=1 shows what it would record and send, without sending anything or changing any lead or sender.
  */
 export const maxDuration = 60;
 

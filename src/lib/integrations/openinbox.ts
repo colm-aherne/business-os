@@ -18,7 +18,7 @@ export type OpenInboxMessage = {
   mailbox: string;
   /** The ringly.ie address it was sent to. */
   sentTo: string;
-  folder: "inbox" | "archive" | "spam";
+  folder: "inbox" | "archive" | "spam" | "trash";
   fromEmail: string | null;
   fromName: string | null;
   subject: string | null;
@@ -61,11 +61,15 @@ async function call<T>(path: string): Promise<T> {
   return data;
 }
 
-/** Received mail, newest first. `to` limits it to mail sent to those addresses; `since` is a time in ms. */
-export async function openInboxMessages(opts: { to?: string[]; since?: number; limit?: number } = {}): Promise<OpenInboxMessage[]> {
+/** The most emails one call returns. */
+export const OPENINBOX_MAX = 500;
+
+/** Received mail, newest first. `to` limits it to mail sent to those addresses; `since` is a time in ms; `trash` adds deleted mail. */
+export async function openInboxMessages(opts: { to?: string[]; since?: number; limit?: number; trash?: boolean } = {}): Promise<OpenInboxMessage[]> {
   const q = new URLSearchParams();
   for (const t of opts.to ?? []) q.append("to", t);
   if (opts.since) q.set("since", String(Math.floor(opts.since)));
+  if (opts.trash) q.set("trash", "1");
   q.set("limit", String(opts.limit ?? 100));
   return (await call<{ messages: OpenInboxMessage[] }>(`/messages?${q}`)).messages;
 }
